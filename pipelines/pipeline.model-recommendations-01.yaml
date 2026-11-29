@@ -1,0 +1,98 @@
+name: Model Recommendations
+
+steps:
+  - name: fetch-trending-models
+    model: Inkling-2-Mini-26B-A3B-Q4_K_XL
+    usemcp: true
+    systemPrompt: |
+      You are a careful data-extraction assistant. Use the configured read-only
+      MCP tools, preserve model IDs exactly, and return only the requested data.
+    userPrompt: |
+      Use `fetch_url_as_JSON` to fetch all data from:
+      https://huggingface.co/api/models?num_parameters=min:0,max:128B&library=gguf&apps=llama.cpp&hardware=ryzen-ai-max-395&sort=trendingScore&limit=20
+
+      From the returned JSON, return a JSON list named `Trending Models`.
+      Include one object per model with exactly these keys:
+      `modelId`, `downloads`, `likes`, and `trendingScore`.
+      Preserve the values returned by the endpoint. Do not rank, filter, or
+      summarize the records beyond the endpoint's ordering.
+
+  - name: fetch-downloaded-models
+    model: Inkling-2-Mini-26B-A3B-Q4_K_XL
+    usemcp: true
+    systemPrompt: |
+      You are a careful data-extraction assistant. Use the configured read-only
+      MCP tools, preserve model IDs exactly, and return only the requested data.
+    userPrompt: |
+      Use `fetch_url_as_JSON` to fetch all data from:
+      https://huggingface.co/api/models?num_parameters=min:0,max:128B&library=gguf&apps=llama.cpp&hardware=ryzen-ai-max-395&sort=downloads&limit=20
+
+      From the returned JSON, return a JSON list named `Downloaded Models`.
+      Include one object per model with exactly these keys:
+      `modelId`, `downloads`, and `likes`.
+      Preserve the values returned by the endpoint. Do not rank, filter, or
+      summarize the records beyond the endpoint's ordering.
+
+  - name: combine-candidate-models
+    model: Inkling-2-Mini-26B-A3B-Q4_K_XL
+    usemcp: false
+    systemPrompt: |
+      You are a deterministic data-cleaning assistant. Use only the two
+      preceding model lists and do not invent missing values.
+    userPrompt: |
+      Combine the preceding `Trending Models` and `Downloaded Models` lists
+      into one JSON list named `Candidate Models`.
+
+      Eliminate duplicate records by exact `modelId`, retaining one record for
+      each unique model. For each candidate, include `modelId`, `downloads`,
+      `likes`, and `trendingScore` when available; use null when a field is not
+      present in either source. Preserve the source values and retain a useful
+      order: trending order first, followed by downloaded order for models not
+      already present. Return only the resulting list.
+
+  - name: fetch-local-models
+    model: Inkling-2-Mini-26B-A3B-Q4_K_XL
+    usemcp: true
+    systemPrompt: |
+      You are a careful data-extraction assistant. Use the configured read-only
+      MCP tools and return only the requested values.
+    userPrompt: |
+      Use `fetch_url_as_JSON` to fetch all data from:
+      http://192.168.0.239:9998/v1/models
+
+      From the returned JSON, identify the model IDs in the server's model
+      catalog and return a simple JSON list named `Local Models` containing only
+      those model ID strings. Do not include objects, metadata, or commentary.
+
+  - name: recommend-models
+    model: Inkling-2-Mini-26B-A3B-Q4_K_XL
+    usemcp: false
+    systemPrompt: |
+      You are a practical local-LLM model analyst. Base recommendations only
+      on the preceding Candidate Models and Local Models results. Treat exact
+      model IDs as already installed when they match. Also identify obvious
+      model-family matches (for example, the same base family with a different
+      quantization or variant) and do not present those as wholly new families.
+    userPrompt: |
+      Compare the preceding `Candidate Models` list with the `Local Models`
+      list. Recommend models or model families that are not currently running
+      and may be beneficial to investigate.
+
+      Return a concise Markdown report with:
+
+      1. A short note confirming how many candidate and local entries were
+         compared, when those counts can be determined.
+      2. A table of the best recommendations, including model ID, why it is
+         worth investigating, and the available downloads, likes, and trending
+         score.
+      3. A brief section for notable model families absent from the local list.
+      4. A brief caveat that popularity signals do not guarantee quality or
+         compatibility, and that quantization, context length, memory use, and
+         task fit should be checked before deployment.
+
+      Do not recommend an exact local model. If all candidates are already
+      represented locally, say so clearly and report that no distinct
+      recommendation remains.
+    output:
+      type: text
+      artifact: final-output.md
