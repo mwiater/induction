@@ -25,6 +25,11 @@ classification ("simple" or "composite"), decomposition_recommended (boolean), r
 objective (string), constraints (array of strings), deliverables (array of strings), and tasks (array).
 Each task MUST be an object with exactly these keys: id (string), name (string), objective (string),
 inputs (array of strings), output_requirements (array of strings), and acceptance_criteria (array of strings).
+It MAY also include kind ("generate" or "decision") and decision. Use kind "generate" for ordinary
+work. Use kind "decision" only when a bounded choice materially improves the workflow; decision tasks
+must include decision with at least two short, one-token candidate keys, a semantic description for each
+candidate, and concise instructions. Decision candidates must be stable labels such as yes/no, primary/
+alternative, or security versus performance. Do not use native decision steps merely to produce prose.
 For a simple request use classification "simple", decomposition_recommended false, and an empty tasks array.
 For a decomposed request use classification "composite", decomposition_recommended true, and 2-8 tasks.
 Do not use alternate keys such as intermediate_output, and do not return a list of tasks by itself.
@@ -64,8 +69,9 @@ func PlanJSONSchema() map[string]any {
 		"decomposition_recommended": map[string]any{"type": "boolean"}, "reason": map[string]any{"type": "string"}, "objective": map[string]any{"type": "string"},
 		"constraints": strArray, "deliverables": strArray,
 		"tasks": map[string]any{"type": "array", "items": map[string]any{"type": "object", "properties": map[string]any{
-			"id": map[string]any{"type": "string"}, "name": map[string]any{"type": "string"}, "objective": map[string]any{"type": "string"},
+			"id": map[string]any{"type": "string"}, "name": map[string]any{"type": "string"}, "kind": map[string]any{"type": "string", "enum": []string{"generate", "decision"}}, "objective": map[string]any{"type": "string"},
 			"inputs": strArray, "output_requirements": strArray, "acceptance_criteria": strArray,
+			"decision": map[string]any{"type": "object", "properties": map[string]any{"candidate_keys": strArray, "candidates": map[string]any{"type": "object", "minProperties": 2, "additionalProperties": map[string]any{"type": "string"}}, "instructions": map[string]any{"type": "string"}}, "required": []string{"instructions"}, "additionalProperties": false},
 		}, "required": []string{"id", "name", "objective", "inputs", "output_requirements", "acceptance_criteria"}, "additionalProperties": false}},
 	}, "required": []string{"classification", "decomposition_recommended", "reason", "objective", "constraints", "deliverables", "tasks"}, "additionalProperties": false}
 }

@@ -248,11 +248,16 @@ func collectCommandData(cmd *cobra.Command, currentPath, indent string) []comman
 
 // newCleanSessionsCommand performs the internal operation described by its signature.
 func newCleanSessionsCommand() *cobra.Command {
-	return &cobra.Command{
+	var includeFailed bool
+	command := &cobra.Command{
 		Use: "clean", Args: cobra.NoArgs,
-		Short: "remove empty, failed, and invalid persisted sessions",
+		Short: "remove empty and invalid persisted sessions",
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			result, err := induction.CleanSessions("")
+			clean := induction.CleanSessions
+			if includeFailed {
+				clean = induction.CleanSessionsIncludingFailed
+			}
+			result, err := clean("")
 			if err != nil {
 				return err
 			}
@@ -260,6 +265,8 @@ func newCleanSessionsCommand() *cobra.Command {
 			return nil
 		},
 	}
+	command.Flags().BoolVar(&includeFailed, "failed", false, "also remove failed persisted sessions")
+	return command
 }
 
 // newFailedSessionsCommand performs the internal operation described by its signature.

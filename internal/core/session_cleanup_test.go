@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-func TestCleanSessionsRemovesInvalidEmptyNullAndFailedSessions(t *testing.T) {
+func TestCleanSessionsIncludingFailedRemovesInvalidEmptyNullAndFailedSessions(t *testing.T) {
 	directory := t.TempDir()
 	valid := &ChatSession{Version: chatSessionVersion, ID: "00000000-0000-0000-0000-000000000101", Type: sessionTypeDirect, Model: "model", Messages: []Message{}, Snapshots: []*ModelSnapshot{{ModelID: "model"}}}
 	if err := saveChatSessionToDir(directory, valid); err != nil {
@@ -27,7 +27,7 @@ func TestCleanSessionsRemovesInvalidEmptyNullAndFailedSessions(t *testing.T) {
 	if err := os.WriteFile(null, []byte(`{"version":1,"id":"00000000-0000-0000-0000-000000000102","type":"direct","saved":false,"title":"","model":"model","messages":[],"snapshots":null}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	result, err := CleanSessions(directory)
+	result, err := CleanSessionsIncludingFailed(directory)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -36,6 +36,25 @@ func TestCleanSessionsRemovesInvalidEmptyNullAndFailedSessions(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(directory, valid.ID+".json")); err != nil {
 		t.Fatalf("valid session was removed: %v", err)
+	}
+}
+
+func TestCleanSessionsPreservesFailedSessions(t *testing.T) {
+	directory := t.TempDir()
+	failed := filepath.Join(directory, "failed.json")
+	if err := os.WriteFile(failed, []byte(`{"version":1,"id":"00000000-0000-0000-0000-000000000104","type":"direct","saved":false,"title":"","model":"model","messages":[],"snapshots":[],"error":"model failed"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	result, err := CleanSessions(directory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.FailedDeleted != 0 || result.Deleted != 0 {
+		t.Fatalf("unexpected cleanup result: %+v", result)
+	}
+	if _, err := os.Stat(failed); err != nil {
+		t.Fatalf("failed session was removed: %v", err)
 	}
 }
 

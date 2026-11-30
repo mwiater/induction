@@ -560,6 +560,7 @@ header{min-height:64px;border-bottom:1px solid var(--line);padding:4px 0}
 </div>
 </div>
 </div>
+<div id="failureEvidence" class="hero"></div>
 <div id="recommendation">
 </div>
 </section>
@@ -1441,8 +1442,16 @@ function renderRecommendation(){
 <span class="rec-name">${escapeHTML(d.label)}</span>
 <span class="rec-state">${escapeHTML(state)}</span>
 </button>`}).join(''));
+  renderFailureEvidence();
   html('recommendation',Object.entries(workloadDesign).map(([key,design])=>recommendationBlock(key,design,byWorkload[key],s.length)).join(''));
   observeRecommendationBlocks();
+}
+function renderFailureEvidence(){
+  const host=el('failureEvidence'), rows=DASHBOARD_DATA.failure_summary||[];
+  if(!host)return;
+  if(!rows.length){host.innerHTML='<div class="eyebrow">Task reliability</div><h2>No recorded session failures</h2><p class="note">Recommendations have no terminal task failures to factor into model selection.</p>';return}
+  const classes=summary=>Object.entries(summary.by_class||{}).map(([key,value])=>`${escapeHTML(key)} (${value})`).join(' · ');
+  host.innerHTML=`<div class="eyebrow">Task reliability</div><h2>Failures that qualify the Best Fit signals</h2><p class="note">These are terminal session failures grouped by model and pipeline task. Performance leaders remain based on successful observations; use this table to reject models that are unreliable for a specific task or request configuration.</p><div class="scroll"><table><thead><tr><th>Model</th><th>Task</th><th>Failures</th><th>Failure classes</th></tr></thead><tbody>${rows.map(row=>`<tr><th class="mono">${escapeHTML(row.model_id||'unknown')}</th><td>${escapeHTML(row.task||'unattributed')}</td><td>${row.failures||0}</td><td>${classes(row)}</td></tr>`).join('')}</tbody></table></div>`;
 }
 function renderSystemOne(){const summaryRoot=el('systemoneSummary'),content=el('systemoneContent');if(!systemoneRawModels.length){summaryRoot.innerHTML='';content.innerHTML='<div class="sia-empty">No decision-only models were found in the local <code>/v1/models</code> snapshot.</div>';return}const rows=systemoneRawModels.map(summary),observationsCount=rows.reduce((total,row)=>total+row.n,0),sessions=new Set(rows.flatMap(row=>row.obs.map(o=>o.session?.id).filter(Boolean)));summaryRoot.innerHTML=[['Systemone models',rows.length],['Observed snapshots',observationsCount],['Observed sessions',sessions.size]].map(([label,value])=>`<div class="sia-card"><div class="muted">${escapeHTML(label)}</div><div class="sia-value">${escapeHTML(value)}</div></div>`).join('');content.innerHTML=`<h2>Decision model telemetry</h2><p class="note">Only models marked with the <code>decisions</code> output modality are shown here. They are intentionally absent from Performance, Models, Recommendations, and SIA views.</p><div class="sia-wrap"><table class="sia-table"><thead><tr><th>Model</th><th>Snapshots</th><th>Sessions</th><th>Generation telemetry</th><th>Prompt telemetry</th></tr></thead><tbody>${rows.map(row=>`<tr><td class="mono">${escapeHTML(row.id)}</td><td>${row.n}</td><td>${row.sessions}</td><td>${row.gen.value===null?'—':`${n(row.gen.value)} tok/s`}</td><td>${row.prompt.value===null?'—':`${n(row.prompt.value)} tok/s`}</td></tr>`).join('')}</tbody></table></div>`}
 function siaData(){const value=DASHBOARD_DATA.sia;return value&&typeof value==='object'?value:null}

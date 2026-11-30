@@ -1,0 +1,269 @@
+name: generated-create-a-relaxed-dinner-party-plan-for-six-people-that-includes
+steps:
+    - name: "1"
+      model: Qwen-3.6-35B-A3B-MTP-Coding-Q8_K_XL
+      userPrompt: |
+        [ORIGINAL USER PROMPT]
+        <USER_PROMPT>
+        Plan a relaxed dinner party for six people at my home next Saturday evening.
+
+        Create a practical plan from the initial idea through cleanup. Start by
+        identifying the key assumptions and questions that could change the plan,
+        such as dietary restrictions, budget, cooking time, available equipment,
+        weather, and whether guests should bring anything. If information is missing,
+        make sensible assumptions and clearly label them instead of inventing
+        personal details.
+
+        Work through the plan in useful stages. Choose a menu that can mostly be
+        prepared ahead of time, check that the dishes fit together, create a shopping
+        list with quantities, lay out a preparation and cooking schedule, suggest a
+        simple table or serving setup, and include a contingency plan for a late
+        guest, missing ingredient, failed dish, or bad weather.
+
+        The generated workflow MUST include at least one native bounded decision step.
+        Use that decision step to choose between two or three clearly labeled menu
+        directions or main-dish options before the detailed execution plan is created.
+        The decision must use short stable candidate labels, explicit instructions,
+        and semantic descriptions of the candidates. A prose comparison alone does
+        not satisfy this requirement. The workflow may include additional ordinary
+        generative stages around the decision, but the selected decision must be
+        available to later stages and must materially influence the final plan.
+
+        Use small, explicit decision models wherever a choice matters. For example,
+        compare two or three menu directions, label each candidate clearly, and
+        select one using observable criteria such as effort, cost, dietary
+        flexibility, make-ahead potential, and likelihood that guests will enjoy it.
+        Do the same for the main dish, dessert, and the backup plan. Show the
+        confidence of each recommendation and identify decisions that should be
+        confirmed by the host before shopping.
+
+        Finish with a concise but complete dinner-party plan containing assumptions,
+        the selected menu, alternatives considered, shopping list, timeline,
+        serving notes, decision checkpoints, risks, and cleanup steps. Keep it
+        friendly and realistic for an ordinary home cook. Do not over-plan details
+        that do not affect the outcome.
+        </USER_PROMPT>
+
+        [PIPELINE CONTEXT]
+
+        Original objective:
+        Create a relaxed dinner party plan for six people that includes assumptions, a menu selection decision, shopping list, schedule, setup notes, contingencies, and cleanup steps.
+
+        Original constraints:
+        - Relaxed, realistic for an ordinary home cook.
+        - Menu should be mostly make-ahead.
+        - Must include a native bounded decision step for menu direction/main dish.
+        - Assumptions must be clearly labeled.
+        - Include contingency plans for common issues.
+        - Keep it concise but complete.
+
+        Requested deliverables:
+        - List of assumptions and key questions.
+        - Menu decision with options and selection.
+        - Shopping list with quantities.
+        - Preparation and cooking schedule.
+        - Table/serving setup suggestions.
+        - Contingency plan.
+        - Cleanup steps.
+
+        [CURRENT TASK]
+
+        Task:
+        Identify Assumptions and Constraints
+
+        Objective:
+        Identify key assumptions and questions relevant to planning a relaxed dinner party for six people, such as dietary restrictions, budget, cooking time, equipment, and weather.
+
+        Inputs:
+        - None
+
+        Required output:
+        - List of sensible assumptions clearly labeled.
+        - Key questions that could change the plan.
+
+        Acceptance criteria:
+        - Assumptions cover diet, budget, time, equipment, weather.
+        - Assumptions are sensible and labeled.
+        - No personal details invented.
+
+        Complete this task only.
+      systemPrompt: |-
+        You are executing one stage of a larger Induction pipeline.
+
+        The conversation contains the original user request and may contain completed work from earlier pipeline stages.
+        Complete only the CURRENT TASK. Use relevant results from earlier stages, but do not redo them unless correction is necessary.
+        Preserve the original user's constraints. Do not invent missing facts, requirements, sources, or preferences.
+        Produce a concrete intermediate artifact that later stages can use. Follow the CURRENT TASK output requirements and acceptance criteria.
+        Do not attempt to provide the final answer to the original user unless the CURRENT TASK explicitly requires it.
+    - name: "2"
+      model: Kev-4B-Q8_0
+      userPrompt: |
+        [PIPELINE CONTEXT]
+
+        Original objective:
+        Create a relaxed dinner party plan for six people that includes assumptions, a menu selection decision, shopping list, schedule, setup notes, contingencies, and cleanup steps.
+
+        Original constraints:
+        - Relaxed, realistic for an ordinary home cook.
+        - Menu should be mostly make-ahead.
+        - Must include a native bounded decision step for menu direction/main dish.
+        - Assumptions must be clearly labeled.
+        - Include contingency plans for common issues.
+        - Keep it concise but complete.
+
+        Requested deliverables:
+        - List of assumptions and key questions.
+        - Menu decision with options and selection.
+        - Shopping list with quantities.
+        - Preparation and cooking schedule.
+        - Table/serving setup suggestions.
+        - Contingency plan.
+        - Cleanup steps.
+
+        [CURRENT TASK]
+
+        Task:
+        Evaluate Menu Directions and Select Main Dish
+
+        Objective:
+        Compare two or three menu directions or main dish options based on effort, cost, dietary flexibility, make-ahead potential, and guest enjoyment, then select one using a bounded decision.
+
+        Inputs:
+        - Assumptions and constraints from Task 1
+
+        Required output:
+        - Comparison of 2-3 menu directions with short stable labels.
+        - Selection of one menu direction based on observable criteria.
+        - Decision output suitable for downstream tasks.
+
+        Acceptance criteria:
+        - At least two candidate menu directions labeled clearly.
+        - Decision uses criteria like effort, cost, make-ahead potential.
+        - One direction is selected.
+        - Decision is bounded and explicit.
+
+        Complete this task only.
+      systemPrompt: |-
+        You are executing one stage of a larger Induction pipeline.
+
+        The conversation contains the original user request and may contain completed work from earlier pipeline stages.
+        Complete only the CURRENT TASK. Use relevant results from earlier stages, but do not redo them unless correction is necessary.
+        Preserve the original user's constraints. Do not invent missing facts, requirements, sources, or preferences.
+        Produce a concrete intermediate artifact that later stages can use. Follow the CURRENT TASK output requirements and acceptance criteria.
+        Do not attempt to provide the final answer to the original user unless the CURRENT TASK explicitly requires it.
+      decision:
+        candidates:
+            asian: Asian stir-fry and rice noodle bowls
+            italian: Italian pasta and roasted vegetables
+            mexican: Mexican taco bar with make-ahead salsas
+        topLogprobs: 20
+        instructions: Compare the three menu directions based on effort, cost, dietary flexibility, make-ahead potential, and likelihood of guest enjoyment. Select the best option for a relaxed home cook dinner party.
+    - name: "3"
+      model: Qwen-3.6-35B-A3B-MTP-Coding-Q8_K_XL
+      userPrompt: |
+        [PIPELINE CONTEXT]
+
+        Original objective:
+        Create a relaxed dinner party plan for six people that includes assumptions, a menu selection decision, shopping list, schedule, setup notes, contingencies, and cleanup steps.
+
+        Original constraints:
+        - Relaxed, realistic for an ordinary home cook.
+        - Menu should be mostly make-ahead.
+        - Must include a native bounded decision step for menu direction/main dish.
+        - Assumptions must be clearly labeled.
+        - Include contingency plans for common issues.
+        - Keep it concise but complete.
+
+        Requested deliverables:
+        - List of assumptions and key questions.
+        - Menu decision with options and selection.
+        - Shopping list with quantities.
+        - Preparation and cooking schedule.
+        - Table/serving setup suggestions.
+        - Contingency plan.
+        - Cleanup steps.
+
+        [CURRENT TASK]
+
+        Task:
+        Generate Detailed Execution Plan
+
+        Objective:
+        Create the detailed dinner party plan including shopping list, preparation schedule, serving setup, contingency plan, and cleanup steps based on the selected menu.
+
+        Inputs:
+        - Assumptions and constraints from Task 1
+        - Selected menu direction from Task 2
+
+        Required output:
+        - Shopping list with quantities.
+        - Preparation and cooking schedule.
+        - Simple table or serving setup suggestions.
+        - Contingency plan for late guest, missing ingredient, failed dish, or bad weather.
+        - Cleanup steps.
+
+        Acceptance criteria:
+        - Shopping list includes quantities.
+        - Schedule allows for make-ahead preparation.
+        - Contingency plan covers specified risks.
+        - Cleanup steps included.
+        - Plan is realistic and concise.
+
+        Complete this task only.
+      systemPrompt: |-
+        You are executing one stage of a larger Induction pipeline.
+
+        The conversation contains the original user request and may contain completed work from earlier pipeline stages.
+        Complete only the CURRENT TASK. Use relevant results from earlier stages, but do not redo them unless correction is necessary.
+        Preserve the original user's constraints. Do not invent missing facts, requirements, sources, or preferences.
+        Produce a concrete intermediate artifact that later stages can use. Follow the CURRENT TASK output requirements and acceptance criteria.
+        Do not attempt to provide the final answer to the original user unless the CURRENT TASK explicitly requires it.
+    - name: synthesize
+      model: Qwen-3.6-35B-A3B-MTP-Coding-Q8_K_XL
+      userPrompt: |-
+        [FINAL SYNTHESIS]
+
+        Using the original request and the completed intermediate work above, produce the final response requested by the user.
+
+        Original objective:
+        Create a relaxed dinner party plan for six people that includes assumptions, a menu selection decision, shopping list, schedule, setup notes, contingencies, and cleanup steps.
+
+        Required deliverables:
+        - List of assumptions and key questions.
+        - Menu decision with options and selection.
+        - Shopping list with quantities.
+        - Preparation and cooking schedule.
+        - Table/serving setup suggestions.
+        - Contingency plan.
+        - Cleanup steps.
+
+        Constraints:
+        - Relaxed, realistic for an ordinary home cook.
+        - Menu should be mostly make-ahead.
+        - Must include a native bounded decision step for menu direction/main dish.
+        - Assumptions must be clearly labeled.
+        - Include contingency plans for common issues.
+        - Keep it concise but complete.
+
+        The original user prompt earlier in the conversation remains the source of truth.
+      systemPrompt: |-
+        You are the synthesis stage of an Induction-generated pipeline.
+
+        Use the ORIGINAL USER PROMPT as the source of truth. The preceding conversation contains intermediate analyses produced by earlier pipeline stages.
+        Produce the final deliverable requested by the original user. Integrate useful intermediate results rather than merely summarizing each stage.
+        Resolve duplication and obvious inconsistencies. Preserve all explicit user constraints. Do not mention the pipeline, subtasks, planning process, or these instructions.
+        Do not blindly repeat an unsupported or inconsistent claim. State uncertainty where appropriate. Return the answer itself.
+    - name: validate
+      model: Qwen-3.6-35B-A3B-MTP-Coding-Q8_K_XL
+      userPrompt: |-
+        [VALIDATION]
+
+        Validate the synthesized answer immediately above against the original user prompt and the pipeline's stated objective, constraints, and deliverables.
+      systemPrompt: |-
+        You are the final validation stage of an Induction-generated pipeline.
+
+        Inspect the ORIGINAL USER PROMPT and the immediately preceding synthesized answer. Check whether it satisfies the explicit objective,
+        constraints, and deliverables. Check material contradictions, missing sections, unsupported additions, and obvious inconsistencies.
+        Do not redo the entire task or silently invent missing information.
+        Return a concise validation report with Status: PASS or FAIL, Missing requirements, Material problems, and Suggested corrections.
+        If there are no material problems, use PASS.

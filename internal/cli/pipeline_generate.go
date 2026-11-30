@@ -14,7 +14,7 @@ import (
 // newPipelineCommand performs the internal operation described by its signature.
 func newPipelineCommand(configPath *string) *cobra.Command {
 	pipeline := &cobra.Command{Use: "pipeline", Short: "create and work with pipelines"}
-	var model, prompt, promptFile, output string
+	var model, decisionModel, prompt, promptFile, output string
 	var force, validate bool
 	generate := &cobra.Command{
 		Use: "generate", Short: "generate a runnable pipeline from a complex prompt", Args: cobra.NoArgs,
@@ -45,7 +45,8 @@ func newPipelineCommand(configPath *string) *cobra.Command {
 			plannerPipeline := &induction.Pipeline{Name: "pipeline-generator", Steps: []induction.PipelineStep{{
 				Name: "plan", Model: model, SystemPrompt: pipelinegen.PlannerSystemPrompt,
 				UserPrompt:     "[ORIGINAL USER PROMPT]\n<USER_PROMPT>\n" + original + "\n</USER_PROMPT>",
-				ResponseFormat: &induction.ResponseFormat{Type: "json_object"},
+				ResponseFormat: &induction.ResponseFormat{Type: "json_schema"},
+				JSONSchema:     pipelinegen.PlanJSONSchema(),
 			}}}
 			plannerReq := &induction.ChatRequest{Model: model}
 			if err := runConfiguredChat(cmd.Context(), plannerReq, cmd.InOrStdin(), cmd.OutOrStdout(),
@@ -72,7 +73,7 @@ func newPipelineCommand(configPath *string) *cobra.Command {
 			}
 			var planPipeline *induction.Pipeline
 			if plan.DecompositionRecommended {
-				planPipeline, err = pipelinegen.Compile(plan, model, original, validate)
+				planPipeline, err = pipelinegen.CompileWithDecisionModel(plan, model, decisionModel, original, validate)
 				if err != nil {
 					return err
 				}
@@ -93,6 +94,7 @@ func newPipelineCommand(configPath *string) *cobra.Command {
 		},
 	}
 	generate.Flags().StringVar(&model, "model", "", "model ID to use for planning and generated steps")
+	generate.Flags().StringVar(&decisionModel, "decision-model", "", "decision-capable model ID for generated decision steps; defaults to --model")
 	generate.Flags().StringVar(&prompt, "prompt", "", "original user prompt")
 	generate.Flags().StringVar(&promptFile, "prompt-file", "", "file containing the original user prompt")
 	generate.Flags().StringVar(&output, "output", "", "output pipeline YAML path")

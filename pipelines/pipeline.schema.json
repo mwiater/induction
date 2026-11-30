@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mwiater.github.io/induction/pipeline.schema.json",
+  "title": "Induction pipeline",
+  "description": "The supported authoring contract for an Induction pipeline. Runtime validation additionally checks files, ordering, references, model capabilities, and server availability.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["name", "steps"],
+  "properties": {
+    "name": {"type": "string", "minLength": 1},
+    "config": {"type": "string"},
+    "prompt": {"type": "string"},
+    "inputs": {"$ref": "#/$defs/inputSet"},
+    "batch": {"$ref": "#/$defs/batch"},
+    "steps": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/step"}}
+  },
+  "$defs": {
+    "inputSet": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "files": {"type": "array", "items": {"type": "string", "minLength": 1}},
+        "images": {"type": "array", "items": {"type": "string", "minLength": 1}},
+        "documents": {"type": "array", "items": {"type": "string", "minLength": 1}},
+        "text": {"type": "string"}
+      },
+      "anyOf": [{"required": ["files"]}, {"required": ["images"]}, {"required": ["documents"]}, {"required": ["text"]}]
+    },
+    "batch": {
+      "type": "object", "additionalProperties": false, "required": ["items"],
+      "properties": {
+        "items": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/batchItem"}},
+        "stop_on_error": {"type": "boolean"}
+      }
+    },
+    "batchItem": {
+      "type": "object", "additionalProperties": false,
+      "properties": {"id": {"type": "string"}, "files": {"type": "array", "items": {"type": "string", "minLength": 1}}, "images": {"type": "array", "items": {"type": "string", "minLength": 1}}, "documents": {"type": "array", "items": {"type": "string", "minLength": 1}}, "text": {"type": "string"}},
+      "anyOf": [{"required": ["files"]}, {"required": ["images"]}, {"required": ["documents"]}, {"required": ["text"]}]
+    },
+    "step": {
+      "type": "object", "additionalProperties": false, "required": ["name"],
+      "properties": {
+        "name": {"type": "string", "minLength": 1}, "model": {"type": "string"},
+        "userPrompt": {"type": "string"}, "systemPrompt": {"type": "string"},
+        "image": {"type": "string"}, "document": {"type": "string"}, "usemcp": {"type": "boolean"},
+        "responseFormat": {"$ref": "#/$defs/responseFormat"}, "jsonSchema": {"type": "object"},
+        "parameters": {"$ref": "#/$defs/parameters"}, "temperature": {"type": "number"},
+        "classification": {"$ref": "#/$defs/classification"}, "decision": {"$ref": "#/$defs/decision"},
+        "when": {"$ref": "#/$defs/when"}, "output": {"$ref": "#/$defs/output"},
+        "quality": {"$ref": "#/$defs/quality"}, "retry": {"$ref": "#/$defs/retry"},
+        "transform": {"type": "string", "enum": ["text.concat", "text.select", "knowledgeGraph.entityCandidates", "knowledgeGraph.canonicalizeEntities", "knowledgeGraph.predicateCandidates", "knowledgeGraph.buildGraph", "knowledgeGraph.finalize"]},
+        "input": {"type": "object"}, "contract": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+        "forEach": {"type": "string"}, "as": {"type": "string"}
+      }
+    },
+    "responseFormat": {"type": "object", "additionalProperties": false, "required": ["type"], "properties": {"type": {"type": "string", "enum": ["json", "json_object", "json_schema", "text"]}, "jsonSchema": {"type": ["object", "array", "string", "number", "boolean", "null"]}}},
+    "parameters": {
+      "type": "object", "additionalProperties": false, "properties": {
+        "temperature": {"type": "number"}, "topP": {"type": "number"}, "topK": {"type": "integer"}, "maxTokens": {"type": "integer"}, "repeatPenalty": {"type": "number"}, "seed": {"type": "integer"}, "minP": {"type": "number"}, "xtcProbability": {"type": "number"}, "xtcThreshold": {"type": "number"}, "typicalP": {"type": "number"}, "presencePenalty": {"type": "number"}, "frequencyPenalty": {"type": "number"}, "repeatLastN": {"type": "integer"}
+      }
+    },
+    "classification": {"type": "object", "additionalProperties": false, "required": ["candidates"], "properties": {"candidates": {"type": "object", "minProperties": 2, "additionalProperties": {"type": "string", "minLength": 1}}, "topLogprobs": {"type": "integer", "minimum": 0}}},
+    "decision": {"type": "object", "additionalProperties": false, "properties": {"candidates": {"type": "object", "minProperties": 2, "additionalProperties": {"type": "string"}}, "candidatesFrom": {"type": "string"}, "criteria": {}, "topLogprobs": {"type": "integer", "minimum": 0}, "endpoint": {"type": "string", "enum": ["systemone"]}, "type": {"type": "string"}, "state": {}, "instructions": {"type": "string"}, "questionID": {"type": "string"}}},
+    "when": {"type": "object", "additionalProperties": false, "required": ["decision"], "properties": {"decision": {"type": "string", "minLength": 1}, "equals": {"type": "string"}, "minConfidence": {"type": "number", "minimum": 0, "maximum": 1}, "minMargin": {"type": "number", "minimum": 0, "maximum": 1}, "minScore": {"type": "number", "minimum": 0, "maximum": 10}, "maxScore": {"type": "number", "minimum": 0, "maximum": 10}}, "anyOf": [{"required": ["equals"]}, {"required": ["minScore"]}, {"required": ["maxScore"]}]},
+    "output": {"type": "object", "additionalProperties": false, "properties": {"type": {"type": "string", "enum": ["text", "json"]}, "artifact": {"type": "string", "minLength": 1}, "path": {"type": "string", "minLength": 1}, "grammar": {"type": "string"}, "jsonSchema": {"type": "object"}}, "not": {"required": ["grammar", "jsonSchema"]}},
+    "quality": {"type": "object", "additionalProperties": false, "properties": {"minWords": {"type": "integer", "minimum": 0}, "maxWords": {"type": "integer", "minimum": 0}, "exactHeading": {"type": "string"}, "requiredPhrases": {"type": "array", "items": {"type": "string"}}, "forbiddenPhrases": {"type": "array", "items": {"type": "string"}}, "maxRetries": {"type": "integer", "minimum": 0, "maximum": 10}}},
+    "retry": {"type": "object", "additionalProperties": false, "required": ["maxAttempts"], "properties": {"maxAttempts": {"type": "integer", "minimum": 1}, "onExhausted": {"type": "string", "enum": ["fail", "acceptValidWithWarning"]}, "minConfidence": {"type": "number", "minimum": 0, "maximum": 1}, "onUncertain": {"type": "string", "enum": ["repair", "regenerate", "fail"]}, "onDecisionError": {"type": "string", "enum": ["repair", "regenerate", "fail"]}, "maxRepairFeedbackChars": {"type": "integer", "minimum": 1}, "validate": {"$ref": "#/$defs/validation"}, "qualityGate": {"$ref": "#/$defs/qualityGate"}}},
+    "validation": {"type": "object", "additionalProperties": false, "properties": {"json": {"type": "boolean"}, "schema": {"type": "string"}, "schemaFile": {"type": "string"}, "rules": {"type": "array", "items": {"$ref": "#/$defs/validationRule"}}}, "not": {"required": ["schema", "schemaFile"]}},
+    "validationRule": {"type": "object", "additionalProperties": false, "required": ["type"], "properties": {"type": {"type": "string", "enum": ["minWords", "maxWords", "uniqueJsonPointers"]}, "path": {"type": "string"}, "value": {"type": "integer", "minimum": 0}, "field": {"type": "string"}}},
+    "qualityGate": {"type": "object", "additionalProperties": false, "required": ["model", "candidates", "userPrompt"], "properties": {"model": {"type": "string", "minLength": 1}, "usemcp": {"type": "boolean", "const": false}, "topLogprobs": {"type": "integer", "minimum": 0}, "candidates": {"type": "object", "minProperties": 3, "additionalProperties": {"type": "string", "enum": ["pass", "repair", "regenerate"]}}, "systemPrompt": {"type": "string"}, "userPrompt": {"type": "string", "minLength": 1}}}
+  }
+}

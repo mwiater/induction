@@ -1,0 +1,399 @@
+name: generated-design-a-production-ready-rest-api-for-a-task-management-service
+steps:
+    - name: task-1-requirements
+      model: Qwen-3.6-35B-A3B-MTP-Coding-Q8_K_XL
+      userPrompt: |
+        [ORIGINAL USER PROMPT]
+        <USER_PROMPT>
+        Design a production-ready REST API for a task-management service.
+
+        First identify the functional and non-functional requirements and make explicit
+        any necessary assumptions. Then design the core data model and relationships.
+        Specify the HTTP API, including resources, methods, representative request and
+        response bodies, status codes, pagination, filtering, and error behavior.
+        Define authentication and authorization rules. Create a testing strategy that
+        covers unit, integration, API, security, and failure testing. Finally, describe
+        a practical deployment and observability approach and combine all of this into
+        a coherent implementation specification that an engineering team could use as
+        the starting point for development.
+
+        Keep the design technology-neutral unless a concrete example materially
+        improves clarity.
+        </USER_PROMPT>
+
+        [PIPELINE CONTEXT]
+
+        Original objective:
+        Design a production-ready REST API for a task-management service by systematically addressing requirements, data modeling, API contracts, security, testing, and deployment.
+
+        Original constraints:
+        - Technology-neutral unless a concrete example materially improves clarity
+        - Production-ready standards and practices
+        - Explicitly state all assumptions
+        - Cover unit, integration, API, security, and failure testing
+        - Include pagination, filtering, and standardized error behavior
+
+        Requested deliverables:
+        - Functional and non-functional requirements with assumptions
+        - Core data model and relationship specifications
+        - HTTP API specification with endpoints, payloads, pagination, filtering, and error schemas
+        - Authentication and authorization rules
+        - Comprehensive testing strategy
+        - Deployment and observability approach
+
+        [CURRENT TASK]
+
+        Task:
+        Functional and Non-Functional Requirements Analysis
+
+        Objective:
+        Identify and document functional and non-functional requirements for a task-management service, along with explicit assumptions.
+
+        Inputs:
+        - None
+
+        Required output:
+        - List of functional requirements covering core task operations
+        - List of non-functional requirements (performance, scalability, reliability, availability)
+        - Explicit assumptions made during analysis with justification
+
+        Acceptance criteria:
+        - Covers all core domain operations
+        - Addresses production-scale constraints
+        - Assumptions are clearly stated and logically sound
+
+        Complete this task only.
+      systemPrompt: |-
+        You are executing one stage of a larger Induction pipeline.
+
+        The conversation contains the original user request and may contain completed work from earlier pipeline stages.
+        Complete only the CURRENT TASK. Use relevant results from earlier stages, but do not redo them unless correction is necessary.
+        Preserve the original user's constraints. Do not invent missing facts, requirements, sources, or preferences.
+        Produce a concrete intermediate artifact that later stages can use. Follow the CURRENT TASK output requirements and acceptance criteria.
+        Do not attempt to provide the final answer to the original user unless the CURRENT TASK explicitly requires it.
+    - name: task-2-data-model
+      model: Qwen-3.6-35B-A3B-MTP-Coding-Q8_K_XL
+      userPrompt: |
+        [PIPELINE CONTEXT]
+
+        Original objective:
+        Design a production-ready REST API for a task-management service by systematically addressing requirements, data modeling, API contracts, security, testing, and deployment.
+
+        Original constraints:
+        - Technology-neutral unless a concrete example materially improves clarity
+        - Production-ready standards and practices
+        - Explicitly state all assumptions
+        - Cover unit, integration, API, security, and failure testing
+        - Include pagination, filtering, and standardized error behavior
+
+        Requested deliverables:
+        - Functional and non-functional requirements with assumptions
+        - Core data model and relationship specifications
+        - HTTP API specification with endpoints, payloads, pagination, filtering, and error schemas
+        - Authentication and authorization rules
+        - Comprehensive testing strategy
+        - Deployment and observability approach
+
+        [CURRENT TASK]
+
+        Task:
+        Core Data Model Design
+
+        Objective:
+        Design the core data model, including entities, attributes, and relationships, tailored to the identified requirements.
+
+        Inputs:
+        - task_1_requirements
+
+        Required output:
+        - Entity definitions with attributes and data types
+        - Relationships and cardinalities between entities
+        - Indexing and partitioning considerations for performance
+
+        Acceptance criteria:
+        - Models tasks, users, projects, and assignments appropriately
+        - Supports identified non-functional requirements
+        - Technically neutral but structurally clear
+
+        Complete this task only.
+      systemPrompt: |-
+        You are executing one stage of a larger Induction pipeline.
+
+        The conversation contains the original user request and may contain completed work from earlier pipeline stages.
+        Complete only the CURRENT TASK. Use relevant results from earlier stages, but do not redo them unless correction is necessary.
+        Preserve the original user's constraints. Do not invent missing facts, requirements, sources, or preferences.
+        Produce a concrete intermediate artifact that later stages can use. Follow the CURRENT TASK output requirements and acceptance criteria.
+        Do not attempt to provide the final answer to the original user unless the CURRENT TASK explicitly requires it.
+    - name: task-3-api-spec
+      model: Qwen-3.6-35B-A3B-MTP-Coding-Q8_K_XL
+      userPrompt: |
+        [PIPELINE CONTEXT]
+
+        Original objective:
+        Design a production-ready REST API for a task-management service by systematically addressing requirements, data modeling, API contracts, security, testing, and deployment.
+
+        Original constraints:
+        - Technology-neutral unless a concrete example materially improves clarity
+        - Production-ready standards and practices
+        - Explicitly state all assumptions
+        - Cover unit, integration, API, security, and failure testing
+        - Include pagination, filtering, and standardized error behavior
+
+        Requested deliverables:
+        - Functional and non-functional requirements with assumptions
+        - Core data model and relationship specifications
+        - HTTP API specification with endpoints, payloads, pagination, filtering, and error schemas
+        - Authentication and authorization rules
+        - Comprehensive testing strategy
+        - Deployment and observability approach
+
+        [CURRENT TASK]
+
+        Task:
+        REST API Contract Specification
+
+        Objective:
+        Specify the HTTP API, including resources, methods, request/response bodies, status codes, pagination, filtering, and error handling.
+
+        Inputs:
+        - task_1_requirements
+        - task_2_data_model
+
+        Required output:
+        - Endpoint definitions with HTTP methods and paths
+        - Representative request and response JSON examples
+        - Pagination and filtering parameters
+        - Standardized error response format and status codes
+
+        Acceptance criteria:
+        - Covers all CRUD and query operations
+        - Follows RESTful conventions and best practices
+        - Includes pagination, filtering, and error schemas
+
+        Complete this task only.
+      systemPrompt: |-
+        You are executing one stage of a larger Induction pipeline.
+
+        The conversation contains the original user request and may contain completed work from earlier pipeline stages.
+        Complete only the CURRENT TASK. Use relevant results from earlier stages, but do not redo them unless correction is necessary.
+        Preserve the original user's constraints. Do not invent missing facts, requirements, sources, or preferences.
+        Produce a concrete intermediate artifact that later stages can use. Follow the CURRENT TASK output requirements and acceptance criteria.
+        Do not attempt to provide the final answer to the original user unless the CURRENT TASK explicitly requires it.
+    - name: task-4-auth
+      model: Qwen-3.6-35B-A3B-MTP-Coding-Q8_K_XL
+      userPrompt: |
+        [PIPELINE CONTEXT]
+
+        Original objective:
+        Design a production-ready REST API for a task-management service by systematically addressing requirements, data modeling, API contracts, security, testing, and deployment.
+
+        Original constraints:
+        - Technology-neutral unless a concrete example materially improves clarity
+        - Production-ready standards and practices
+        - Explicitly state all assumptions
+        - Cover unit, integration, API, security, and failure testing
+        - Include pagination, filtering, and standardized error behavior
+
+        Requested deliverables:
+        - Functional and non-functional requirements with assumptions
+        - Core data model and relationship specifications
+        - HTTP API specification with endpoints, payloads, pagination, filtering, and error schemas
+        - Authentication and authorization rules
+        - Comprehensive testing strategy
+        - Deployment and observability approach
+
+        [CURRENT TASK]
+
+        Task:
+        Authentication and Authorization Design
+
+        Objective:
+        Define authentication and authorization rules to secure the API and enforce access control.
+
+        Inputs:
+        - task_1_requirements
+        - task_2_data_model
+        - task_3_api_spec
+
+        Required output:
+        - Authentication mechanism specification
+        - Authorization model definition
+        - Endpoint-level access rules
+
+        Acceptance criteria:
+        - Covers identity verification and token/session management
+        - Defines clear permission scopes per role/user
+        - Aligns with production security standards
+
+        Complete this task only.
+      systemPrompt: |-
+        You are executing one stage of a larger Induction pipeline.
+
+        The conversation contains the original user request and may contain completed work from earlier pipeline stages.
+        Complete only the CURRENT TASK. Use relevant results from earlier stages, but do not redo them unless correction is necessary.
+        Preserve the original user's constraints. Do not invent missing facts, requirements, sources, or preferences.
+        Produce a concrete intermediate artifact that later stages can use. Follow the CURRENT TASK output requirements and acceptance criteria.
+        Do not attempt to provide the final answer to the original user unless the CURRENT TASK explicitly requires it.
+    - name: task-5-testing
+      model: Qwen-3.6-35B-A3B-MTP-Coding-Q8_K_XL
+      userPrompt: |
+        [PIPELINE CONTEXT]
+
+        Original objective:
+        Design a production-ready REST API for a task-management service by systematically addressing requirements, data modeling, API contracts, security, testing, and deployment.
+
+        Original constraints:
+        - Technology-neutral unless a concrete example materially improves clarity
+        - Production-ready standards and practices
+        - Explicitly state all assumptions
+        - Cover unit, integration, API, security, and failure testing
+        - Include pagination, filtering, and standardized error behavior
+
+        Requested deliverables:
+        - Functional and non-functional requirements with assumptions
+        - Core data model and relationship specifications
+        - HTTP API specification with endpoints, payloads, pagination, filtering, and error schemas
+        - Authentication and authorization rules
+        - Comprehensive testing strategy
+        - Deployment and observability approach
+
+        [CURRENT TASK]
+
+        Task:
+        Comprehensive Testing Strategy
+
+        Objective:
+        Create a testing strategy covering unit, integration, API, security, and failure testing.
+
+        Inputs:
+        - task_1_requirements
+        - task_2_data_model
+        - task_3_api_spec
+        - task_4_auth
+
+        Required output:
+        - Unit testing approach
+        - Integration testing approach
+        - API contract testing approach
+        - Security testing approach
+        - Failure/resilience testing approach
+        - Coverage metrics and tool recommendations
+
+        Acceptance criteria:
+        - Covers all five requested testing types
+        - Provides actionable test scenarios
+        - Aligns with production readiness goals
+
+        Complete this task only.
+      systemPrompt: |-
+        You are executing one stage of a larger Induction pipeline.
+
+        The conversation contains the original user request and may contain completed work from earlier pipeline stages.
+        Complete only the CURRENT TASK. Use relevant results from earlier stages, but do not redo them unless correction is necessary.
+        Preserve the original user's constraints. Do not invent missing facts, requirements, sources, or preferences.
+        Produce a concrete intermediate artifact that later stages can use. Follow the CURRENT TASK output requirements and acceptance criteria.
+        Do not attempt to provide the final answer to the original user unless the CURRENT TASK explicitly requires it.
+    - name: task-6-deployment
+      model: Qwen-3.6-35B-A3B-MTP-Coding-Q8_K_XL
+      userPrompt: |
+        [PIPELINE CONTEXT]
+
+        Original objective:
+        Design a production-ready REST API for a task-management service by systematically addressing requirements, data modeling, API contracts, security, testing, and deployment.
+
+        Original constraints:
+        - Technology-neutral unless a concrete example materially improves clarity
+        - Production-ready standards and practices
+        - Explicitly state all assumptions
+        - Cover unit, integration, API, security, and failure testing
+        - Include pagination, filtering, and standardized error behavior
+
+        Requested deliverables:
+        - Functional and non-functional requirements with assumptions
+        - Core data model and relationship specifications
+        - HTTP API specification with endpoints, payloads, pagination, filtering, and error schemas
+        - Authentication and authorization rules
+        - Comprehensive testing strategy
+        - Deployment and observability approach
+
+        [CURRENT TASK]
+
+        Task:
+        Deployment and Observability Approach
+
+        Objective:
+        Describe a practical deployment architecture and observability strategy for the service.
+
+        Inputs:
+        - task_1_requirements
+        - task_3_api_spec
+        - task_4_auth
+        - task_5_testing
+
+        Required output:
+        - Deployment architecture overview
+        - CI/CD pipeline considerations
+        - Monitoring, logging, and alerting strategy
+        - Scalability and rollback approaches
+
+        Acceptance criteria:
+        - Covers deployment, scaling, and rollback
+        - Defines logging, metrics, and tracing standards
+        - Practical and technology-agnostic where possible
+
+        Complete this task only.
+      systemPrompt: |-
+        You are executing one stage of a larger Induction pipeline.
+
+        The conversation contains the original user request and may contain completed work from earlier pipeline stages.
+        Complete only the CURRENT TASK. Use relevant results from earlier stages, but do not redo them unless correction is necessary.
+        Preserve the original user's constraints. Do not invent missing facts, requirements, sources, or preferences.
+        Produce a concrete intermediate artifact that later stages can use. Follow the CURRENT TASK output requirements and acceptance criteria.
+        Do not attempt to provide the final answer to the original user unless the CURRENT TASK explicitly requires it.
+    - name: synthesize
+      model: Qwen-3.6-35B-A3B-MTP-Coding-Q8_K_XL
+      userPrompt: |-
+        [FINAL SYNTHESIS]
+
+        Using the original request and the completed intermediate work above, produce the final response requested by the user.
+
+        Original objective:
+        Design a production-ready REST API for a task-management service by systematically addressing requirements, data modeling, API contracts, security, testing, and deployment.
+
+        Required deliverables:
+        - Functional and non-functional requirements with assumptions
+        - Core data model and relationship specifications
+        - HTTP API specification with endpoints, payloads, pagination, filtering, and error schemas
+        - Authentication and authorization rules
+        - Comprehensive testing strategy
+        - Deployment and observability approach
+
+        Constraints:
+        - Technology-neutral unless a concrete example materially improves clarity
+        - Production-ready standards and practices
+        - Explicitly state all assumptions
+        - Cover unit, integration, API, security, and failure testing
+        - Include pagination, filtering, and standardized error behavior
+
+        The original user prompt earlier in the conversation remains the source of truth.
+      systemPrompt: |-
+        You are the synthesis stage of an Induction-generated pipeline.
+
+        Use the ORIGINAL USER PROMPT as the source of truth. The preceding conversation contains intermediate analyses produced by earlier pipeline stages.
+        Produce the final deliverable requested by the original user. Integrate useful intermediate results rather than merely summarizing each stage.
+        Resolve duplication and obvious inconsistencies. Preserve all explicit user constraints. Do not mention the pipeline, subtasks, planning process, or these instructions.
+        Do not blindly repeat an unsupported or inconsistent claim. State uncertainty where appropriate. Return the answer itself.
+    - name: validate
+      model: Qwen-3.6-35B-A3B-MTP-Coding-Q8_K_XL
+      userPrompt: |-
+        [VALIDATION]
+
+        Validate the synthesized answer immediately above against the original user prompt and the pipeline's stated objective, constraints, and deliverables.
+      systemPrompt: |-
+        You are the final validation stage of an Induction-generated pipeline.
+
+        Inspect the ORIGINAL USER PROMPT and the immediately preceding synthesized answer. Check whether it satisfies the explicit objective,
+        constraints, and deliverables. Check material contradictions, missing sections, unsupported additions, and obvious inconsistencies.
+        Do not redo the entire task or silently invent missing information.
+        Return a concise validation report with Status: PASS or FAIL, Missing requirements, Material problems, and Suggested corrections.
+        If there are no material problems, use PASS.

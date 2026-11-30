@@ -42,7 +42,7 @@ commands accept the global `--config` flag. Model-manager commands require the
 | `induction server` | Inspect the configured inference server. |  |
 | `induction server inspect` | Inspect the configured inference server. |  |
 | `induction sessions` | Manage persisted inference sessions. |  |
-| `induction sessions clean` | Remove empty, failed, and invalid persisted sessions. |  |
+| `induction sessions clean` | Remove empty and invalid persisted sessions. Use `--failed` to also remove failed sessions. |  |
 | `induction sessions failed` | List failed persisted sessions and their errors. |  |
 | `induction sessions purge` | Remove all persisted inference data from sessions, pipeline artifacts, and batches. |  |
 | `induction sessions inspect` | Replay a persisted chat session as an instant transcript. |  |
@@ -136,6 +136,7 @@ Exactly one of `--prompt` and `--prompt-file` is required. `--model` and
 | Flag | Default | Description |
 | --- | --- | --- |
 | `--model ID` | empty | Model ID used for planning and generated steps. |
+| `--decision-model ID` | empty | Decision-capable model ID for generated `decision:` steps; defaults to `--model`. |
 | `--prompt TEXT` | empty | Original user prompt. |
 | `--prompt-file PATH` | empty | File containing the original user prompt. |
 | `--output PATH` | empty | Output pipeline YAML path. |

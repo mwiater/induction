@@ -46,8 +46,8 @@ func TestDashboardV3CatalogAndLoadEventDeduplication(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if metrics.SchemaVersion != 3 || metrics.Source.UniqueSessionIDs != 1 || metrics.Source.ObservedSessionIDs != 1 || len(metrics.RuntimeConfigs) != 2 || len(metrics.LoadEvents) != 1 {
-		t.Fatalf("unexpected v3 summary: %+v", metrics)
+	if metrics.SchemaVersion != 4 || metrics.Source.UniqueSessionIDs != 1 || metrics.Source.ObservedSessionIDs != 1 || len(metrics.RuntimeConfigs) != 2 || len(metrics.LoadEvents) != 1 {
+		t.Fatalf("unexpected v4 summary: %+v", metrics)
 	}
 	obs := metrics.Models[0].Observations
 	if obs[0].RuntimeConfigID != obs[1].RuntimeConfigID || obs[2].RuntimeConfigID == obs[0].RuntimeConfigID || obs[1].LoadTimeMS != nil {
@@ -83,6 +83,26 @@ func TestDashboardSourceReconcilesSessionsWithoutObservations(t *testing.T) {
 	}
 	if metrics.Source.SessionFiles != 2 || metrics.Source.UniqueSessionIDs != 2 || metrics.Source.ObservedSessionIDs != 1 || metrics.Source.SessionsWithoutObservations != 1 {
 		t.Fatalf("unreconciled source counts: %+v", metrics.Source)
+	}
+}
+
+func TestDashboardCollectsStructuredSessionFailures(t *testing.T) {
+	directory := t.TempDir()
+	writeTestSession(t, directory, &ChatSession{Version: chatSessionVersion, ID: "00000000-0000-0000-0000-000000000110", Type: sessionTypePipeline, Title: "pipeline", Model: "model-a", UpdatedAt: time.Date(2026, 1, 2, 0, 0, 0, 0, time.UTC), Error: `pipeline step "format-memory" returned empty output`})
+	writeTestSession(t, directory, &ChatSession{Version: chatSessionVersion, ID: "00000000-0000-0000-0000-000000000111", Type: sessionTypePipeline, Title: "pipeline", Model: "model-a", Error: `pipeline step "profile-lens": inference failed: streaming request returned 400: {"error":{"message":"Cannot use custom grammar constraints with tools."}}`})
+	writeTestSession(t, directory, &ChatSession{Version: chatSessionVersion, ID: "00000000-0000-0000-0000-000000000112", Type: sessionTypePipeline, Title: "pipeline", Model: "model-b", Error: `pipeline step "fetch-local-models": inference failed: request (61665 tokens) exceeds the available context size (32768 tokens)`})
+	metrics, err := buildDashboardMetricsFromDirectories(directory, filepath.Join(directory, "missing-evals"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(metrics.Failures) != 3 || len(metrics.FailureSummary) != 3 {
+		t.Fatalf("unexpected failure evidence: %+v", metrics)
+	}
+	if metrics.FailureSummary[0].ModelID != "model-a" || metrics.FailureSummary[0].Task != "format-memory" || metrics.FailureSummary[0].ByClass["empty_output"] != 1 {
+		t.Fatalf("empty-output failure was not classified: %+v", metrics.FailureSummary)
+	}
+	if metrics.FailureSummary[1].ByClass["request_incompatible"] != 1 || metrics.FailureSummary[2].ByClass["context_overflow"] != 1 {
+		t.Fatalf("specialized failure classes missing: %+v", metrics.FailureSummary)
 	}
 }
 
@@ -286,7 +306,7 @@ func TestWriteDashboardHTMLEmbedsMetricsInTemplate(t *testing.T) {
 		t.Fatal(err)
 	}
 	output := string(contents)
-	if strings.Contains(output, "// insert data/dashboard/session_metrics.json") || !strings.Contains(output, "const DASHBOARD_DATA = {\n  \"schema_version\": 3") {
+	if strings.Contains(output, "// insert data/dashboard/session_metrics.json") || !strings.Contains(output, "const DASHBOARD_DATA = {\n  \"schema_version\": 4") {
 		t.Fatalf("dashboard data was not embedded: %q", output)
 	}
 }

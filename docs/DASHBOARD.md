@@ -91,6 +91,12 @@ available evidence, not a universal model ranking. Fleet profiles use radar
 charts across Generation TPS, Prompt TPS, TTFT, Duration, and Cache Reuse; a
 model may appear in more than one profile.
 
+The Best Fit view also includes terminal session failures grouped by model and
+pipeline task. Failure classes include `empty_output`, `request_incompatible`,
+and `context_overflow`. These failures qualify task selection, while the
+throughput rankings remain based on successful observations so configuration
+errors are not mistaken for model quality.
+
 I/O Modalities compares non-text input behavior with text-to-text observations
 and shows modality-specific impact and leaders when enough evidence exists.
 Systemone Models uses the local `/v1/models` catalog to identify models that

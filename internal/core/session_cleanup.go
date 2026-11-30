@@ -78,9 +78,19 @@ func purgeInferenceDataFromRoot(root string) (InferenceDataPurgeResult, error) {
 }
 
 // CleanSessions removes invalid session JSON files and valid sessions whose
-// snapshots field is explicitly null, whose snapshots array is empty, or that
-// contain a recorded error.
+// snapshots field is explicitly null or whose snapshots array is empty.
 func CleanSessions(directory string) (SessionCleanupResult, error) {
+	return cleanSessions(directory, false)
+}
+
+// CleanSessionsIncludingFailed removes the same sessions as CleanSessions and
+// also removes valid sessions that contain a recorded error.
+func CleanSessionsIncludingFailed(directory string) (SessionCleanupResult, error) {
+	return cleanSessions(directory, true)
+}
+
+// cleanSessions performs the internal operation described by its signature.
+func cleanSessions(directory string, includeFailed bool) (SessionCleanupResult, error) {
 	if directory == "" {
 		directory = DefaultDashboardSessionsDirectory
 	}
@@ -115,6 +125,9 @@ func CleanSessions(directory string) (SessionCleanupResult, error) {
 				emptySnapshots = bytes.Equal(bytes.TrimSpace(envelope.Snapshots), []byte("[]"))
 				failed = strings.TrimSpace(envelope.Error) != ""
 			}
+		}
+		if !invalid && failed && !includeFailed {
+			continue
 		}
 		if !invalid && !nullSnapshots && !emptySnapshots && !failed {
 			continue

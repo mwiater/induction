@@ -3,6 +3,7 @@
 /.local
 /.pipeline-artifacts
 /.sandbox/
+/.feature-freeze/
 /.sessions/
 /.venv-inspect
 /.vscode/

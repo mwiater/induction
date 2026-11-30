@@ -62,6 +62,13 @@ func ValidatePlan(p *DecompositionPlan) error {
 	seen := map[string]bool{}
 	for i := range p.Tasks {
 		t := &p.Tasks[i]
+		t.Kind = strings.ToLower(strings.TrimSpace(t.Kind))
+		if t.Kind == "" {
+			t.Kind = "generate"
+		}
+		if t.Kind != "generate" && t.Kind != "decision" {
+			return fmt.Errorf("task %q has unsupported kind %q", t.ID, t.Kind)
+		}
 		n := NormalizeID(t.ID)
 		if n == "" {
 			return fmt.Errorf("task %d has an unsafe or blank id", i+1)
@@ -81,6 +88,27 @@ func ValidatePlan(p *DecompositionPlan) error {
 		}
 		if t.Objective == "" {
 			return fmt.Errorf("task %q has a blank objective", n)
+		}
+		if t.Kind == "decision" {
+			if t.Decision == nil {
+				return fmt.Errorf("decision task %q has no decision configuration", n)
+			}
+			if len(t.Decision.Candidates) < 2 {
+				return fmt.Errorf("decision task %q requires at least two candidates", n)
+			}
+			if strings.TrimSpace(t.Decision.Instructions) == "" {
+				return fmt.Errorf("decision task %q has blank instructions", n)
+			}
+			for key, label := range t.Decision.Candidates {
+				if NormalizeID(key) != key || strings.ContainsAny(key, " \t\n") || strings.TrimSpace(key) == "" {
+					return fmt.Errorf("decision task %q has an unsafe candidate key %q", n, key)
+				}
+				if strings.TrimSpace(label) == "" {
+					return fmt.Errorf("decision task %q has blank candidate %q", n, key)
+				}
+			}
+		} else if t.Decision != nil {
+			return fmt.Errorf("generative task %q cannot contain decision configuration", n)
 		}
 		if len(t.OutputRequirements) == 0 || allBlank(t.OutputRequirements) {
 			return fmt.Errorf("task %q has no output requirements", n)

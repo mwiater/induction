@@ -488,6 +488,11 @@ func CleanSessions(directory string) (SessionCleanupResult, error) {
 	return core.CleanSessions(directory)
 }
 
+// CleanSessionsIncludingFailed removes invalid, empty, null-snapshot, and failed sessions.
+func CleanSessionsIncludingFailed(directory string) (SessionCleanupResult, error) {
+	return core.CleanSessionsIncludingFailed(directory)
+}
+
 // ListFailedSessions delegates to the corresponding core package operation.
 func ListFailedSessions(directory string) ([]FailedSession, error) {
 	return core.ListFailedSessions(directory)

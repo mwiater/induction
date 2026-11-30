@@ -12,6 +12,12 @@ import (
 
 // Compile is an exported operation provided by this package.
 func Compile(p *DecompositionPlan, model, originalPrompt string, includeValidation bool) (*induction.Pipeline, error) {
+	return CompileWithDecisionModel(p, model, model, originalPrompt, includeValidation)
+}
+
+// CompileWithDecisionModel compiles a plan using separate ordinary and
+// decision-capable models. If decisionModel is blank, model is used for both.
+func CompileWithDecisionModel(p *DecompositionPlan, model, decisionModel, originalPrompt string, includeValidation bool) (*induction.Pipeline, error) {
 	if err := ValidatePlan(p); err != nil {
 		return nil, err
 	}
@@ -21,10 +27,18 @@ func Compile(p *DecompositionPlan, model, originalPrompt string, includeValidati
 	if strings.TrimSpace(model) == "" {
 		return nil, fmt.Errorf("model is required")
 	}
+	if strings.TrimSpace(decisionModel) == "" {
+		decisionModel = model
+	}
 	pipe := &induction.Pipeline{Name: "generated-" + slug(p.Objective), Steps: make([]induction.PipelineStep, 0, len(p.Tasks)+2)}
 	for i, task := range p.Tasks {
 		prompt := taskPrompt(p, task, originalPrompt, i == 0)
-		pipe.Steps = append(pipe.Steps, induction.PipelineStep{Name: task.ID, Model: model, SystemPrompt: TaskSystemPrompt, UserPrompt: prompt})
+		step := induction.PipelineStep{Name: task.ID, Model: model, SystemPrompt: TaskSystemPrompt, UserPrompt: prompt}
+		if strings.EqualFold(task.Kind, "decision") {
+			step.Model = decisionModel
+			step.Decision = &induction.DecisionConfig{Candidates: task.Decision.Candidates, Instructions: task.Decision.Instructions}
+		}
+		pipe.Steps = append(pipe.Steps, step)
 	}
 	pipe.Steps = append(pipe.Steps, induction.PipelineStep{Name: "synthesize", Model: model, SystemPrompt: SynthesisSystemPrompt, UserPrompt: synthesisPrompt(p)})
 	if includeValidation {

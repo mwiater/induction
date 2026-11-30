@@ -1,0 +1,37 @@
+Plan a relaxed dinner party for six people at my home next Saturday evening.
+
+Create a practical plan from the initial idea through cleanup. Start by
+identifying the key assumptions and questions that could change the plan,
+such as dietary restrictions, budget, cooking time, available equipment,
+weather, and whether guests should bring anything. If information is missing,
+make sensible assumptions and clearly label them instead of inventing
+personal details.
+
+Work through the plan in useful stages. Choose a menu that can mostly be
+prepared ahead of time, check that the dishes fit together, create a shopping
+list with quantities, lay out a preparation and cooking schedule, suggest a
+simple table or serving setup, and include a contingency plan for a late
+guest, missing ingredient, failed dish, or bad weather.
+
+The generated workflow MUST include at least one native bounded decision step.
+Use that decision step to choose between two or three clearly labeled menu
+directions or main-dish options before the detailed execution plan is created.
+The decision must use short stable candidate labels, explicit instructions,
+and semantic descriptions of the candidates. A prose comparison alone does
+not satisfy this requirement. The workflow may include additional ordinary
+generative stages around the decision, but the selected decision must be
+available to later stages and must materially influence the final plan.
+
+Use small, explicit decision models wherever a choice matters. For example,
+compare two or three menu directions, label each candidate clearly, and
+select one using observable criteria such as effort, cost, dietary
+flexibility, make-ahead potential, and likelihood that guests will enjoy it.
+Do the same for the main dish, dessert, and the backup plan. Show the
+confidence of each recommendation and identify decisions that should be
+confirmed by the host before shopping.
+
+Finish with a concise but complete dinner-party plan containing assumptions,
+the selected menu, alternatives considered, shopping list, timeline,
+serving notes, decision checkpoints, risks, and cleanup steps. Keep it
+friendly and realistic for an ordinary home cook. Do not over-plan details
+that do not affect the outcome.

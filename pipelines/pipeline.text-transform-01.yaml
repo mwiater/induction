@@ -1,0 +1,19 @@
+name: text-transform-summary
+# Demonstrates a deterministic text.concat transform between two generator steps.
+# Requires a normal text-generation model. The transform itself performs no inference.
+steps:
+  - name: first
+    model: MODEL
+    userPrompt: Write one concise fact about the supplied topic.
+  - name: second
+    model: MODEL
+    userPrompt: Write one concise implication of the preceding fact.
+  - name: combined
+    transform: text.concat
+    input:
+      parts:
+        - "{{ steps.first.output }}"
+        - "{{ steps.second.output }}"
+    output:
+      type: text
+      artifact: combined.txt

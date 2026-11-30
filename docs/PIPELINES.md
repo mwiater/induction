@@ -1,5 +1,11 @@
 # Pipelines
 
+The canonical machine-readable contract is
+[`../pipelines/pipeline.schema.json`](../pipelines/pipeline.schema.json), and
+the complete field and runtime reference is
+[`PIPELINE-SCHEMA.md`](PIPELINE-SCHEMA.md). This guide focuses on workflows
+and runnable examples; it does not define keys independently of that contract.
+
 Pipeline YAML files define ordered inference and deterministic transform steps.
 Run one with:
 
@@ -360,9 +366,40 @@ for a complete sequential routing example.
 Generated pipelines can be created and validated with:
 
 ```bash
-induction pipeline generate --model MODEL --prompt "Compare two rollout plans." \
-  --output pipelines/generated/rollout.yaml --validate
+go run ./cmd/induction pipeline generate \
+  --model "Qwen-3.6-35B-A3B-MTP-Coding-Q8_K_XL" \
+  --prompt-file data/fixtures/pipelinegen/task-management-api-prompt-01.txt \
+  --output pipelines/generated/generated-pipeline-task-management-api.yaml \
+  --force \
+  --validate
+
+go run ./cmd/induction pipeline generate \
+  --model "Qwen-3.6-35B-A3B-MTP-Coding-Q8_K_XL" \
+  --decision-model "Kev-4B-Q8_0" \
+  --prompt-file data/fixtures/pipelinegen/plan-a-dinner-party-prompt-02.txt \
+  --output pipelines/generated/generated-pipeline-plan-a-dinner-party.yaml \
+  --force \
+  --validate
 ```
+
+The generator can also emit native bounded `decision:` steps when the planner
+identifies a bounded choice that materially improves the workflow. Supply a
+decision-capable model separately when needed:
+
+```bash
+go run ./cmd/induction pipeline generate \
+  --model "Qwen-3.6-35B-A3B-MTP-Coding-Q8_K_XL" \
+  --decision-model "Kev-4B-Q8_0" \
+  --prompt-file data/fixtures/pipelinegen/plan-a-dinner-party-prompt-02.txt \
+  --output pipelines/generated/generated-pipeline-plan-a-dinner-party.yaml \
+  --force \
+  --validate
+```
+
+Decision candidate keys must be short, single-token labels supported by the
+selected decision model. Replace either model ID if your configured server
+uses different names. The generator validates candidate shape and the pipeline
+runtime validates the complete decision configuration.
 
 ## Batch pipelines
 

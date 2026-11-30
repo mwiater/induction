@@ -135,6 +135,9 @@ Focused guides:
 - [MCP and application tools](docs/MCP.md)
 - [Application Tools](docs/APPLICATION-TOOLS.md)
 - [Pipelines](docs/PIPELINES.md)
+- [Pipeline schema and field reference](docs/PIPELINE-SCHEMA.md)
+- [Feature coverage matrix](docs/FEATURE-COVERAGE.md)
+- [Feature-freeze implementation ledger](docs/FEATURE-FREEZE.md)
 - [Model manager and inspection](docs/MODELS/MODEL-MANAGER.md)
 - [CLI reference](docs/CLI-REFERENCE.md)
 - [Dashboard metrics](docs/DASHBOARD.md)
@@ -143,7 +146,8 @@ Focused guides:
 
 ## Examples
 
-See [pipeline examples](docs/EXAMPLES.md) grouped by capability and workflow.
+See [pipeline examples](docs/EXAMPLES.md) grouped by capability and workflow,
+and the [official runnable pipeline catalog](pipelines/README.md).
 
 - [Document examples](docs/EXAMPLES-DOCUMENT.md)
 - [Vision / image examples](docs/EXAMPLES-VISION-IMAGE.md)

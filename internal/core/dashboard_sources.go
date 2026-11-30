@@ -9,6 +9,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -51,6 +52,7 @@ func buildDashboardMetricsFromDirectoriesWithIgnore(sessionsDirectory, evalResul
 	if err != nil {
 		return nil, err
 	}
+	result.Failures, result.FailureSummary = buildDashboardFailures(sources, ignoredModels)
 	evalSources, err := scanDashboardEvalResults(evalResultsDirectory)
 	if err != nil {
 		return nil, err
@@ -67,6 +69,72 @@ func buildDashboardMetricsFromDirectoriesWithIgnore(sessionsDirectory, evalResul
 	result.Source.Models = len(result.Models)
 	result.GeneratedAt = time.Now().UTC()
 	return result, nil
+}
+
+var dashboardFailureTaskPattern = regexp.MustCompile(`pipeline step "([^"]+)"`)
+
+func buildDashboardFailures(sources []dashboardSessionSource, ignoredModels map[string]bool) ([]DashboardFailure, []DashboardFailureSummary) {
+	failures := make([]DashboardFailure, 0)
+	byKey := make(map[string]*DashboardFailureSummary)
+	for _, item := range sources {
+		if item.session == nil || strings.TrimSpace(item.session.Error) == "" {
+			continue
+		}
+		modelID := strings.TrimSpace(item.session.Model)
+		if modelID == "" {
+			for index := len(item.session.Snapshots) - 1; index >= 0; index-- {
+				if item.session.Snapshots[index] != nil && strings.TrimSpace(item.session.Snapshots[index].ModelID) != "" {
+					modelID = strings.TrimSpace(item.session.Snapshots[index].ModelID)
+					break
+				}
+			}
+		}
+		if ignoredModels[modelID] {
+			continue
+		}
+		task := ""
+		if match := dashboardFailureTaskPattern.FindStringSubmatch(item.session.Error); len(match) == 2 {
+			task = match[1]
+		}
+		failure := DashboardFailure{ModelID: modelID, Task: task, Class: classifyDashboardFailure(item.session.Error), Message: item.session.Error, SessionID: item.session.ID, OccurredAt: item.session.UpdatedAt}
+		failures = append(failures, failure)
+		key := modelID + "\x00" + task
+		summary := byKey[key]
+		if summary == nil {
+			summary = &DashboardFailureSummary{ModelID: modelID, Task: task, ByClass: make(map[string]int)}
+			byKey[key] = summary
+		}
+		summary.Failures++
+		summary.ByClass[failure.Class]++
+	}
+	sort.SliceStable(failures, func(i, j int) bool { return failures[i].OccurredAt.Before(failures[j].OccurredAt) })
+	summaries := make([]DashboardFailureSummary, 0, len(byKey))
+	for _, summary := range byKey {
+		summaries = append(summaries, *summary)
+	}
+	sort.Slice(summaries, func(i, j int) bool {
+		if summaries[i].ModelID != summaries[j].ModelID {
+			return summaries[i].ModelID < summaries[j].ModelID
+		}
+		return summaries[i].Task < summaries[j].Task
+	})
+	return failures, summaries
+}
+
+func classifyDashboardFailure(message string) string {
+	lower := strings.ToLower(message)
+	switch {
+	case strings.Contains(lower, "returned empty output"):
+		return "empty_output"
+	case strings.Contains(lower, "custom grammar constraints with tools"):
+		return "request_incompatible"
+	case strings.Contains(lower, "exceeds the available context size"), strings.Contains(lower, "context size") && strings.Contains(lower, "exceed"):
+		return "context_overflow"
+	case strings.Contains(lower, "inference failed"):
+		return "inference_error"
+	default:
+		return "pipeline_error"
+	}
 }
 
 // loadDashboardSystemOneModelIDs reads the local /v1/models snapshot without

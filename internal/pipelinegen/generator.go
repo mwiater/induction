@@ -34,6 +34,9 @@ type DecompositionPlan struct {
 
 // DecomposedTask is an exported type in this package's public data model.
 type DecomposedTask struct {
+	// Kind selects the generated step type. Empty and "generate" mean an
+	// ordinary generative step; "decision" emits a bounded decision step.
+	Kind string `json:"kind,omitempty"`
 	// ID stores the value represented by this member.
 	ID string `json:"id"`
 	// Name stores the value represented by this member.
@@ -46,6 +49,79 @@ type DecomposedTask struct {
 	OutputRequirements []string `json:"output_requirements"`
 	// AcceptanceCriteria stores the value represented by this member.
 	AcceptanceCriteria []string `json:"acceptance_criteria"`
+	// Decision describes the bounded candidates when Kind is "decision".
+	Decision *DecomposedDecision `json:"decision,omitempty"`
+}
+
+// DecomposedDecision describes a bounded decision selected by the planner.
+type DecomposedDecision struct {
+	// Candidates maps one-token candidate keys to semantic descriptions.
+	Candidates map[string]string `json:"candidates"`
+	// Instructions explains the decision to the decision-capable model.
+	Instructions string `json:"instructions"`
+}
+
+// UnmarshalJSON accepts the canonical candidate map and the compact array
+// form emitted by some models. Array candidates use the candidate key as
+// their semantic description so the generated decision remains executable.
+func (d *DecomposedDecision) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		CandidateKeys []string        `json:"candidate_keys"`
+		Candidates    json.RawMessage `json:"candidates"`
+		Instructions  string          `json:"instructions"`
+	}
+	decoder := json.NewDecoder(strings.NewReader(string(data)))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&raw); err != nil {
+		return err
+	}
+	if len(raw.Candidates) == 0 && len(raw.CandidateKeys) == 0 {
+		return fmt.Errorf("decision candidates are required")
+	}
+	var candidates map[string]string
+	if len(raw.Candidates) > 0 {
+		if err := json.Unmarshal(raw.Candidates, &candidates); err == nil {
+			d.Candidates = candidates
+			d.Instructions = raw.Instructions
+			return nil
+		}
+	}
+	if len(raw.CandidateKeys) > 0 {
+		candidates = make(map[string]string, len(raw.CandidateKeys))
+		for _, key := range raw.CandidateKeys {
+			candidates[key] = key
+		}
+		d.Candidates = candidates
+		d.Instructions = raw.Instructions
+		return nil
+	}
+	if len(raw.Candidates) == 0 {
+		return fmt.Errorf("decision candidates are required")
+	}
+	var described []struct {
+		Key         string `json:"key"`
+		Description string `json:"description"`
+	}
+	if err := json.Unmarshal(raw.Candidates, &described); err == nil && len(described) > 0 {
+		candidates = make(map[string]string, len(described))
+		for _, candidate := range described {
+			candidates[candidate.Key] = candidate.Description
+		}
+		d.Candidates = candidates
+		d.Instructions = raw.Instructions
+		return nil
+	}
+	var keys []string
+	if err := json.Unmarshal(raw.Candidates, &keys); err != nil {
+		return fmt.Errorf("decision candidates must be an object or string array: %w", err)
+	}
+	candidates = make(map[string]string, len(keys))
+	for _, key := range keys {
+		candidates[key] = key
+	}
+	d.Candidates = candidates
+	d.Instructions = raw.Instructions
+	return nil
 }
 
 // Planner is the only dependency needed by the generator CLI, making planning testable.

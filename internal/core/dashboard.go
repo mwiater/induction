@@ -8,7 +8,7 @@ import (
 
 const (
 	// DashboardSchemaVersion identifies a fixed value used internally by this package.
-	DashboardSchemaVersion = 3
+	DashboardSchemaVersion = 4
 	// DefaultDashboardSessionsDirectory identifies a fixed value used internally by this package.
 	DefaultDashboardSessionsDirectory = sessionDirectory
 	// DefaultDashboardEvalResultsDirectory identifies a fixed value used internally by this package.
@@ -69,6 +69,10 @@ type DashboardMetrics struct {
 	WorkloadPressure map[string]DashboardWorkloadPressure `json:"workload_pressure"`
 	// Reliability stores completion outcome counts by model.
 	Reliability map[string]DashboardReliability `json:"reliability"`
+	// Failures stores terminal session failures with normalized task and cause fields.
+	Failures []DashboardFailure `json:"failures,omitempty"`
+	// FailureSummary aggregates failures by model and pipeline task.
+	FailureSummary []DashboardFailureSummary `json:"failure_summary,omitempty"`
 	// SIA stores the value represented by this member.
 	SIA json.RawMessage `json:"sia"`
 }
@@ -148,6 +152,24 @@ type DashboardReliability struct {
 	Total          int            `json:"total"`
 	ByStatus       map[string]int `json:"by_status,omitempty"`
 	ByFinishReason map[string]int `json:"by_finish_reason,omitempty"`
+}
+
+// DashboardFailure is one normalized terminal pipeline/session failure.
+type DashboardFailure struct {
+	ModelID    string    `json:"model_id,omitempty"`
+	Task       string    `json:"task,omitempty"`
+	Class      string    `json:"class"`
+	Message    string    `json:"message"`
+	SessionID  string    `json:"session_id"`
+	OccurredAt time.Time `json:"occurred_at"`
+}
+
+// DashboardFailureSummary aggregates failures for a model on one task.
+type DashboardFailureSummary struct {
+	ModelID  string         `json:"model_id,omitempty"`
+	Task     string         `json:"task,omitempty"`
+	Failures int            `json:"failures"`
+	ByClass  map[string]int `json:"by_class"`
 }
 
 // DashboardRuntimeConfig preserves changes in configuration across observations.

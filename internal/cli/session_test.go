@@ -75,3 +75,40 @@ func TestSessionsFailedCommandListsFailures(t *testing.T) {
 		t.Fatalf("output = %q, want %q", got, want)
 	}
 }
+
+func TestSessionsCleanRequiresFailedFlag(t *testing.T) {
+	workspace := t.TempDir()
+	t.Chdir(workspace)
+	if err := os.Mkdir(".sessions", 0o700); err != nil {
+		t.Fatal(err)
+	}
+	failed := filepath.Join(".sessions", "failed.json")
+	if err := os.WriteFile(failed, []byte(`{"version":1,"id":"00000000-0000-0000-0000-000000000104","type":"direct","saved":false,"title":"","model":"model","messages":[],"snapshots":[],"error":"model failed"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	invalid := filepath.Join(".sessions", "invalid.json")
+	if err := os.WriteFile(invalid, []byte(`not json`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	command := NewRootCommand()
+	command.SetArgs([]string{"sessions", "clean"})
+	if err := command.Execute(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(failed); err != nil {
+		t.Fatalf("failed session was removed without --failed: %v", err)
+	}
+	if _, err := os.Stat(invalid); !os.IsNotExist(err) {
+		t.Fatalf("invalid session was not removed: %v", err)
+	}
+
+	command = NewRootCommand()
+	command.SetArgs([]string{"sessions", "clean", "--failed"})
+	if err := command.Execute(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(failed); !os.IsNotExist(err) {
+		t.Fatalf("failed session was not removed with --failed: %v", err)
+	}
+}

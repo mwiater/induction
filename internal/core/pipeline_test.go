@@ -196,7 +196,7 @@ func TestPipelineExampleTypeCounts(t *testing.T) {
 		"../../pipelines/pipeline.image-text-*.yaml":          1,
 		"../../pipelines/pipeline.mcp-*.yaml":                 5,
 		"../../pipelines/pipeline.prompt-optimization-*.yaml": 2,
-		"../../pipelines/pipeline.text-*.yaml":                5,
+		"../../pipelines/pipeline.text-*.yaml":                6,
 	}
 	for pattern, expected := range want {
 		paths, err := activePipelinePaths(pattern)
