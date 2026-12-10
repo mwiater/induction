@@ -130,7 +130,33 @@ func BuildInstalledIndex(modelsPath string) (InstalledIndex, error) {
 	if os.IsNotExist(err) {
 		return index, nil
 	}
+	index.Installations = collapseShardInstallations(index.Installations)
 	return index, err
+}
+
+// collapseShardInstallations removes older per-shard manifests when a complete
+// schema-v2 manifest already owns those same shard files. The aggregate
+// installation is the logical model and verifies every shard.
+func collapseShardInstallations(installations []Installation) []Installation {
+	owned := make(map[string]struct{})
+	for _, item := range installations {
+		if item.Manifest.SchemaVersion != 2 {
+			continue
+		}
+		for _, file := range item.Manifest.Files {
+			owned[item.Manifest.RepositoryID+"\x00"+file.ModelFile] = struct{}{}
+		}
+	}
+	result := make([]Installation, 0, len(installations))
+	for _, item := range installations {
+		if item.Manifest.SchemaVersion == 1 {
+			if _, ok := owned[item.Manifest.RepositoryID+"\x00"+item.Manifest.ModelFile]; ok {
+				continue
+			}
+		}
+		result = append(result, item)
+	}
+	return result
 }
 
 // RepositoryCount returns the number of installations belonging to repository.
@@ -162,7 +188,19 @@ const (
 // FileState compares a requested file with the indexed installation state.
 func (i InstalledIndex) FileState(modelsPath, repository, file, revision string) FileInstallState {
 	for _, item := range i.Installations {
-		if item.Manifest.RepositoryID == repository && item.Manifest.ModelFile == file {
+		if item.Manifest.RepositoryID != repository {
+			continue
+		}
+		matches := item.Manifest.ModelFile == file
+		if item.Manifest.SchemaVersion == 2 {
+			for _, shard := range item.Manifest.Files {
+				if shard.ModelFile == file {
+					matches = true
+					break
+				}
+			}
+		}
+		if matches {
 			if item.Manifest.Revision == revision {
 				return FileInstalled
 			}

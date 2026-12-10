@@ -165,6 +165,16 @@ func TestFindInstallationMatchesNestedShardedModel(t *testing.T) {
 	}
 }
 
+func TestCollapseShardInstallations(t *testing.T) {
+	aggregate := Installation{Manifest: Manifest{SchemaVersion: 2, RepositoryID: "org/model", Files: []ManifestFile{{ModelFile: "model-00001-of-00002.gguf"}, {ModelFile: "model-00002-of-00002.gguf"}}}}
+	shard := Installation{Manifest: Manifest{SchemaVersion: 1, RepositoryID: "org/model", ModelFile: "model-00001-of-00002.gguf"}}
+	other := Installation{Manifest: Manifest{SchemaVersion: 1, RepositoryID: "org/model", ModelFile: "mmproj-model.gguf"}}
+	got := collapseShardInstallations([]Installation{shard, aggregate, other})
+	if len(got) != 2 || got[0].Manifest.SchemaVersion != 2 || got[1].Manifest.ModelFile != "mmproj-model.gguf" {
+		t.Fatalf("unexpected collapsed installations: %+v", got)
+	}
+}
+
 func TestFitBoundaries(t *testing.T) {
 	if got := EstimateFit(70, 100, 0, 0).Classification; got != FitLikely {
 		t.Fatal(got)
@@ -223,6 +233,13 @@ func TestInstalledIndexLookups(t *testing.T) {
 	}
 	if index.FileState(t.TempDir(), "acme/model", "model.gguf", "other") != FileDifferentRevision {
 		t.Fatal("expected different revision")
+	}
+	sharded := InstalledIndex{Installations: []Installation{{Manifest: Manifest{
+		SchemaVersion: 2, RepositoryID: "acme/sharded", Revision: "rev",
+		Files: []ManifestFile{{ModelFile: "model-00001-of-00002.gguf"}, {ModelFile: "model-00002-of-00002.gguf"}},
+	}}}}
+	if sharded.FileState(t.TempDir(), "acme/sharded", "model-00002-of-00002.gguf", "rev") != FileInstalled {
+		t.Fatal("expected shard to be installed")
 	}
 }
 

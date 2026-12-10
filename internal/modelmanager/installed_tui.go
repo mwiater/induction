@@ -86,9 +86,10 @@ type InstalledModel struct {
 
 // NewInstalledModel creates an installed-model management UI.
 func NewInstalledModel(ctx context.Context, client *HFCLIClient, options InteractiveOptions, action InstalledAction, index InstalledIndex, initial string) InstalledModel {
-	items := make([]list.Item, len(index.Installations))
+	installations := index.Installations
+	items := make([]list.Item, len(installations))
 	selected := 0
-	for i, item := range index.Installations {
+	for i, item := range installations {
 		items[i] = installedItem{item}
 		if initial != "" && InstallationMatches(item, initial) {
 			selected = i

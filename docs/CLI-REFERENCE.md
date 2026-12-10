@@ -32,6 +32,7 @@ commands accept the global `--config` flag. Model-manager commands require the
 | `induction models list` | List installed or loaded models. | ☑ |
 | `induction models mmproj` | Check installed vision models for downloaded mmproj files. | ☑ |
 | `induction models refresh` | Fetch raw `/v1/models` JSON into `data/.local/v1_models.json`. | ☑ |
+| `induction models fit` | Build `data/.local/models/modelsFit.json` from persisted sessions for historical model selection. | ☑ |
 | `induction models redistribute` | Inspect server models and pipeline modality requirements to support model redistribution planning. | ☑ |
 | `induction models card REPOSITORY` | Read revision-pinned Hugging Face model metadata and provenance. | ☑ |
 | `induction models lineage REPOSITORY` | Inspect model lineage metadata and report metadata-only limitations. | ☑ |
@@ -50,6 +51,7 @@ commands accept the global `--config` flag. Model-manager commands require the
 | `induction pdf preview` | Preview extracted text from a PDF. |  |
 | `induction pipeline` | Create and work with pipelines. |  |
 | `induction pipeline generate` | Generate a runnable pipeline from a complex prompt. |  |
+| `induction pipeline resolve TEMPLATE` | Resolve unavailable pipeline step models against the local fleet and write a runnable pipeline. Use `--dry-run` to preview without writing. |  |
 | `induction postgresql` | Inspect and synchronize PostgreSQL pipeline configurations. Requires PostgreSQL access in the configured YAML. |  |
 | `induction postgresql listPipelines` | List current pipeline names, descriptions, versions, and update timestamps. |  |
 | `induction postgresql showPipelines NAME` | Print the exact stored YAML for one pipeline. |  |
@@ -391,6 +393,7 @@ configured server or model manager additionally inherit the documented global
 | Command | Options and flags | Example | Expected output |
 | --- | --- | --- | --- |
 | `induction pipeline generate` | `--model ID` required; exactly one of `--prompt TEXT` and `--prompt-file PATH`; `--output PATH` required; `--decision-model ID`; `--force`; `--validate`. | `induction pipeline generate --model MODEL --prompt 'Analyze these files' --output pipelines/generated/task.yaml --validate` | A generated pipeline written to the output path, or a validation/error report. |
+| `induction pipeline resolve TEMPLATE` | `--output PATH`; `--input-dir DIR`; `--output-dir DIR` (default `pipelines`); `--fit PATH` (default `data/.local/models/modelsFit.json`); `--objective balanced|reliability|latency|throughput`; `--dry-run`; `--json`; `--force`; `--strict`. | `induction pipeline resolve pipeline-templates/pipeline.image-text.yaml --dry-run --json` | A per-step resolution report. Without `--dry-run`, the resolved pipeline is written to `pipelines/` or `--output`. |
 | `induction chain DEFINITION` | Positional chain definition; `--non-interactive`; alternatively one of `--validate`, `--resume ID`, `--inspect ID`, or `--list`. | `induction chain chains/example.yaml --non-interactive` | Stage progress and final chain status. `--validate` prints validation success; `--inspect` prints a manifest; `--list` prints executions newest first. |
 
 Chain actions are mutually exclusive. `--resume ID` resumes the next
@@ -428,6 +431,7 @@ All model commands inherit:
 | `induction models update [MODEL]` | `--yes`; `MODEL` required with `--yes`. | `induction models update --beta --yes MODEL` | `CURRENT` or an updated installation manifest. |
 | `induction models mmproj` | `--yes`; `--json`. | `induction models mmproj --beta --json` | Per-repository text-only/vision status, or JSON results. |
 | `induction models refresh` | No command-specific flags. | `induction models refresh --beta` | `Refreshed data/.local/v1_models.json from <server>/v1/models.` |
+| `induction models fit` | `--sessions-dir DIR` (default `.sessions`); `--output PATH` (default `data/.local/models/modelsFit.json`); `--objective balanced|reliability|latency|throughput`; `--min-observations N`; `--json`; `--quiet`. | `induction models fit --beta --objective balanced` | `Model-fit index written to ... (N shapes, N successful snapshots, N failed snapshots).` |
 | `induction models redistribute` | `--pipelines-dir DIR` (default `pipelines`). | `induction models redistribute --beta` | Model/pipeline modality redistribution recommendations. |
 | `induction models card REPOSITORY` | `--revision REV` (default `main`); `--limit N` (default `50`, max `500`); `--out PATH`; `--json`. | `induction models card --beta org/model --json` | Revision-pinned model-card metadata as JSON or a formatted report. |
 | `induction models lineage REPOSITORY` | `--revision REV`; `--depth N` (default `2`, max `4`); `--max-nodes N` (default `100`, max `500`); `--direction` set to `ancestors`, `descendants`, or `both`; `--limit N`; `--out PATH`; `--json`. | `induction models lineage --beta org/model --direction ancestors --json` | Lineage graph metadata and warnings. |

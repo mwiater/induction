@@ -651,6 +651,7 @@ func newModelManagerCommand(configPath *string) *cobra.Command {
 	cmd.AddCommand(newUpdateCommand(configPath, func() (string, int, []string) { return modelsPath, searchResults, providers }))
 	cmd.AddCommand(newMMProjCommand(configPath, func() (string, int, []string) { return modelsPath, searchResults, providers }))
 	cmd.AddCommand(newModelsRefreshCommand(configPath))
+	cmd.AddCommand(newModelsFitCommand())
 	cmd.AddCommand(newModelsEvalsCommand(configPath))
 	cmd.AddCommand(newModelsRedistributeCommand(configPath))
 	cmd.AddCommand(newHFModelCommands(configPath)...)

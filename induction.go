@@ -76,6 +76,17 @@ type SessionSummaryPipeline = core.SessionSummaryPipeline
 type SessionSummaryModel = core.SessionSummaryModel
 type SessionSummaryCatalogModel = core.SessionSummaryCatalogModel
 type SessionSummaryFailure = core.SessionSummaryFailure
+
+// ModelFitOptions controls historical model-fit generation.
+type ModelFitOptions = core.ModelFitOptions
+type ModelFitProgress = core.ModelFitProgress
+
+// ModelFit is the persisted historical model-fit index.
+type ModelFit = core.ModelFit
+type ModelFitSource = core.ModelFitSource
+type ModelFitStatistics = core.ModelFitStatistics
+type ModelFitShape = core.ModelFitShape
+type ModelFitCandidate = core.ModelFitCandidate
 type SessionSummaryReconciliation = core.SessionSummaryReconciliation
 
 // ChainDefinition is the validated user-facing chain configuration.
@@ -507,6 +518,11 @@ func BuildDashboardMetrics(sessionsDirectory string) (*DashboardMetrics, error) 
 // BuildSessionSummary scans persisted sessions, batches, and pipeline artifacts.
 func BuildSessionSummary(options SessionSummaryOptions) (*SessionSummary, error) {
 	return core.BuildSessionSummary(options)
+}
+
+// BuildModelFit scans persisted sessions and writes a historical model-fit index.
+func BuildModelFit(options ModelFitOptions) (*ModelFit, error) {
+	return core.BuildModelFit(options)
 }
 
 // Chat delegates to the corresponding core package operation.

@@ -183,12 +183,24 @@ func WritePipeline(path string, pipeline *induction.Pipeline, force bool) error 
 	if pipeline == nil {
 		return fmt.Errorf("pipeline is nil")
 	}
-	if err := pipeline.Validate(); err != nil {
-		return fmt.Errorf("generated pipeline failed validation: %w", err)
-	}
 	path = strings.TrimSpace(path)
 	if path == "" {
 		return fmt.Errorf("output path is required")
+	}
+	// Validate relative resources as they will be resolved from the directory
+	// containing the written pipeline, while preserving their relative form in
+	// the serialized YAML.
+	validationPipeline := *pipeline
+	validationPipeline.Steps = append([]induction.PipelineStep(nil), pipeline.Steps...)
+	for i := range validationPipeline.Steps {
+		for _, value := range []*string{&validationPipeline.Steps[i].Image, &validationPipeline.Steps[i].Document} {
+			if *value != "" && !induction.IsRemoteSource(*value) && !filepath.IsAbs(*value) {
+				*value = filepath.Join(filepath.Dir(path), *value)
+			}
+		}
+	}
+	if err := validationPipeline.Validate(); err != nil {
+		return fmt.Errorf("generated pipeline failed validation: %w", err)
 	}
 	if _, err := os.Stat(path); err == nil && !force {
 		return fmt.Errorf("output %q already exists; use --force to overwrite", path)

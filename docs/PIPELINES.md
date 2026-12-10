@@ -30,6 +30,9 @@ For orchestration across independent pipeline sessions, see the [pipeline
 chains guide](PIPELINE-CHAINS.md). Chains reference these existing pipeline
 files and do not change the standalone pipeline contract.
 
+For portable pipeline templates whose model IDs may not exist on the local
+server, see [Pipeline templates and local model resolution](PIPELINE-TEMPLATES.md).
+
 ## Authoring
 
 Pipeline files live under [`pipelines/`](../pipelines/). A minimal pipeline has a

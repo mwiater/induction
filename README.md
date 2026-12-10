@@ -38,6 +38,8 @@ Induction expects a reachable llama.cpp-compatible server with an OpenAI-style
 
    A document workflow can accept invoice PDFs and product images from local paths or HTTPS URLs. It can extract their contents, compare the results, and produce a consolidated structured response. [Document pipeline examples](docs/EXAMPLES-DOCUMENT.md) · [Vision and image pipeline examples](docs/EXAMPLES-VISION-IMAGE.md)
 
+   Shared pipeline templates can be resolved against each user's local model fleet without modifying the portable source file. [Pipeline template and model-resolution documentation](docs/PIPELINE-TEMPLATES.md)
+
 7. **Artifact-oriented execution** — Intermediate and final results are persisted as named artifacts, making pipeline runs inspectable, reusable, and suitable for downstream automation.
 
    A research workflow can save extracted facts, evidence tables, summaries, and the final report as separate artifacts. Each stage can be reviewed independently or reused by a later workflow. [Generated pipeline example](docs/EXAMPLES-GENERATED-TASK-MANAGEMENT.md)
