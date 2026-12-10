@@ -80,18 +80,6 @@ func WithSessionSaved(callback func(string)) ClientOption {
 	return func(o *ClientOptions) { o.sessionSaved = callback }
 }
 
-// WithInitialUserSuffix appends a caller-provided handoff to the first
-// pipeline prompt. It is used by the chain runner and is a no-op for later
-// pipeline steps.
-func WithInitialUserSuffix(suffix string) ClientOption {
-	return func(o *ClientOptions) { o.initialUserSuffix = suffix }
-}
-
-// WithChainMetadata records optional chain lineage on newly persisted sessions.
-func WithChainMetadata(metadata ChainSessionMetadata) ClientOption {
-	return func(o *ClientOptions) { copy := metadata; o.chainMetadata = &copy }
-}
-
 // WithBatchMetadata attaches durable batch and item identifiers to a child
 // session created for a batch execution.
 func WithBatchMetadata(batchID, itemID string) ClientOption {

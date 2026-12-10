@@ -26,16 +26,8 @@ Domain profile, observation artifacts, entity and predicate candidates, canonica
 
 [Open pipelines/pipeline.emergent-knowledge-graph-01.yaml in the repository](../pipelines/pipeline.emergent-knowledge-graph-01.yaml)
 
-The proof-of-concept chained reconstruction and its stage pipelines are
-available under [`chains/`](../chains/) and [`chains/pipelines/`](../chains/pipelines/), starting with
-[`chain.emergent-knowledge-graph-01.yaml`](../chains/chain.emergent-knowledge-graph-01.yaml).
-It separates corpus profiling from graph construction while preserving the
-same document inputs, model settings, prompts, grammars, transforms, and final
-artifact contract. Run its static validation with:
-
-```bash
-induction chain --validate chains/chain.emergent-knowledge-graph-01.yaml
-```
+The pipeline example preserves the same document inputs, model settings,
+prompts, grammars, transforms, and final artifact contract.
 
 ### 5. YAML source
 

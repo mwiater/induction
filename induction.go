@@ -89,23 +89,6 @@ type ModelFitShape = core.ModelFitShape
 type ModelFitCandidate = core.ModelFitCandidate
 type SessionSummaryReconciliation = core.SessionSummaryReconciliation
 
-// ChainDefinition is the validated user-facing chain configuration.
-type ChainDefinition = core.ChainDefinition
-type ChainPipelineRef = core.ChainPipelineRef
-type ChainContextConfig = core.ChainContextConfig
-type ChainOverflow = core.ChainOverflow
-type ChainSessionMetadata = core.ChainSessionMetadata
-type ChainManifest = core.ChainManifest
-type ChainRunOptions = core.ChainRunOptions
-type ChainEvent = core.ChainEvent
-type ChainStageManifest = core.ChainStageManifest
-type ChainAttemptManifest = core.ChainAttemptManifest
-
-const (
-	ChainOverflowError    = core.ChainOverflowError
-	ChainOverflowTruncate = core.ChainOverflowTruncate
-)
-
 // ChoiceLogprobs is the public API alias for the corresponding core type.
 type ChoiceLogprobs = core.ChoiceLogprobs
 
@@ -445,8 +428,6 @@ const (
 	DefaultDashboardIgnorePath = core.DefaultDashboardIgnorePath
 	// DefaultDashboardMetricsPath is the default generated metrics path.
 	DefaultDashboardMetricsPath = core.DefaultDashboardMetricsPath
-	// DefaultDashboardSIAMetricsPath is the default SIA metrics path.
-	DefaultDashboardSIAMetricsPath = core.DefaultDashboardSIAMetricsPath
 	// DefaultDashboardTemplatePath is the default dashboard template path.
 	DefaultDashboardTemplatePath = core.DefaultDashboardTemplatePath
 	// DefaultDashboardHTMLPath is the default generated dashboard path.
@@ -838,27 +819,6 @@ func WithPollInterval(d time.Duration) ClientOption { return core.WithPollInterv
 
 // WithSessionSaved delegates to the corresponding core package operation.
 func WithSessionSaved(callback func(string)) ClientOption { return core.WithSessionSaved(callback) }
-
-// WithInitialUserSuffix appends chain handoff data to the first pipeline prompt.
-func WithInitialUserSuffix(suffix string) ClientOption { return core.WithInitialUserSuffix(suffix) }
-
-// WithChainMetadata records optional chain lineage on a persisted session.
-func WithChainMetadata(metadata ChainSessionMetadata) ClientOption {
-	return core.WithChainMetadata(metadata)
-}
-
-// LoadChain validates a chain definition and every referenced pipeline.
-func LoadChain(path string) (*ChainDefinition, error) { return core.LoadChain(path) }
-func RunChain(ctx context.Context, path string, options ChainRunOptions) (*ChainManifest, error) {
-	return core.RunChain(ctx, path, options)
-}
-func RunChainResume(ctx context.Context, id, path string, options ChainRunOptions) (*ChainManifest, error) {
-	return core.RunChainResume(ctx, id, path, options)
-}
-func RunChainResumeByID(ctx context.Context, id string, options ChainRunOptions) (*ChainManifest, error) {
-	return core.RunChainResumeByID(ctx, id, options)
-}
-func ListChainManifests(root string) ([]ChainManifest, error) { return core.ListChainManifests(root) }
 
 // WithUnloadOthers delegates to the corresponding core package operation.
 func WithUnloadOthers(enabled bool) SwitchOption { return core.WithUnloadOthers(enabled) }

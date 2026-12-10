@@ -13,7 +13,6 @@
 /data/evals
 /dist/
 /Dockerfile.local
-/induction-playground.log
 /induction.log
 /induction.yaml
 /inspect_evals.yaml

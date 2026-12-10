@@ -53,8 +53,7 @@ type ChatSession struct {
 	// BatchID stores the value represented by this member.
 	BatchID string `json:"batch_id,omitempty"`
 	// BatchItemID stores the value represented by this member.
-	BatchItemID string                `json:"batch_item_id,omitempty"`
-	Chain       *ChainSessionMetadata `json:"chain,omitempty"`
+	BatchItemID string `json:"batch_item_id,omitempty"`
 	// Messages stores the value represented by this member.
 	Messages []Message `json:"messages"`
 	// Snapshots stores the value represented by this member.

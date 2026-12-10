@@ -38,14 +38,12 @@ type ModelFit struct {
 	Shapes        []ModelFitShape    `json:"shapes"`
 	Statistics    ModelFitStatistics `json:"statistics"`
 }
-
 type ModelFitSource struct {
 	SessionsDirectory string `json:"sessions_directory"`
 	FilesScanned      int    `json:"files_scanned"`
 	FilesLoaded       int    `json:"files_loaded"`
 	FilesInvalid      int    `json:"files_invalid"`
 }
-
 type ModelFitStatistics struct {
 	SnapshotsScanned    int `json:"snapshots_scanned"`
 	SuccessfulSnapshots int `json:"successful_snapshots"`
@@ -66,7 +64,6 @@ type ModelFitShape struct {
 	LastObservedAt   *time.Time          `json:"last_observed_at,omitempty"`
 	Models           []ModelFitCandidate `json:"models"`
 }
-
 type ModelFitCandidate struct {
 	Model              string     `json:"model"`
 	SuccessfulRuns     int        `json:"successful_runs"`
@@ -88,7 +85,6 @@ type ModelFitCandidate struct {
 	LastObservedAt     *time.Time `json:"last_observed_at,omitempty"`
 	Confidence         string     `json:"confidence"`
 }
-
 type modelFitAccumulator struct {
 	Model           string
 	Good            int
@@ -274,7 +270,6 @@ func normalizeModelFitObjective(value string) string {
 		return "balanced"
 	}
 }
-
 func modelFitScoreShape(shape *ModelFitShape, objective string, minObservations int) {
 	if shape == nil || len(shape.Models) == 0 {
 		return
@@ -337,7 +332,6 @@ func modelFitScoreShape(shape *ModelFitShape, objective string, minObservations 
 		c.Recommended = c.SuccessfulRuns >= threshold
 	}
 }
-
 func safeRatio(value, max float64) float64 {
 	if value <= 0 || max <= 0 {
 		return 0
@@ -350,7 +344,6 @@ func inverseRatio(value, best float64) float64 {
 	}
 	return best / value
 }
-
 func snapshotMetric(snapshot *ModelSnapshot, keys ...string) (float64, bool) {
 	if snapshot == nil || snapshot.Metrics == nil {
 		return 0, false
@@ -388,7 +381,6 @@ func jsonValidity(snapshot *ModelSnapshot) int {
 	}
 	return -1
 }
-
 func snapshotGeneratedTPS(snapshot *ModelSnapshot) (float64, bool) {
 	if snapshot == nil || snapshot.Metrics == nil {
 		return 0, false
@@ -413,13 +405,11 @@ func snapshotGeneratedTPS(snapshot *ModelSnapshot) (float64, bool) {
 	}
 	return 0, false
 }
-
 func modelFitProgress(options ModelFitOptions, phase string, current, total int, message string) {
 	if options.Progress != nil {
 		options.Progress(ModelFitProgress{Phase: phase, Current: current, Total: total, Message: message})
 	}
 }
-
 func modelFitShapeFor(snapshot *ModelSnapshot) ModelFitShape {
 	shape := ModelFitShape{InputType: snapshot.InputType, OutputType: snapshot.OutputType, TaskMode: "generation", ToolMode: modelFitToolMode(snapshot), ToolAvailability: modelFitToolAvailability(snapshot)}
 	if snapshot.OutputType == "classification" {
@@ -431,7 +421,6 @@ func modelFitShapeFor(snapshot *ModelSnapshot) ModelFitShape {
 	}
 	return shape
 }
-
 func promptSizeBucket(value int) string {
 	switch {
 	case value <= 1000:
@@ -442,11 +431,9 @@ func promptSizeBucket(value int) string {
 		return "large"
 	}
 }
-
 func modelFitShapeKey(shape ModelFitShape) string {
 	return fmt.Sprintf("%s|%s|%s|%s|%s|%d|%s", shape.InputType, shape.OutputType, shape.TaskMode, shape.ToolMode, shape.ToolAvailability, shape.AttachmentCount, shape.PromptSize)
 }
-
 func parseModelFitShapeKey(key string) ModelFitShape {
 	var shape ModelFitShape
 	fmt.Sscanf(key, "%s|%s|%s|%s|%d|%s", &shape.InputType, &shape.OutputType, &shape.TaskMode, &shape.ToolMode, &shape.AttachmentCount, &shape.PromptSize)
@@ -458,7 +445,6 @@ func parseModelFitShapeKey(key string) ModelFitShape {
 	shape.ShapeKey = key
 	return shape
 }
-
 func modelFitToolMode(snapshot *ModelSnapshot) string {
 	if snapshot == nil {
 		return "none"
@@ -479,7 +465,6 @@ func modelFitToolMode(snapshot *ModelSnapshot) string {
 		return "none"
 	}
 }
-
 func modelFitToolAvailability(snapshot *ModelSnapshot) string {
 	if snapshot == nil {
 		return "none"
@@ -497,7 +482,6 @@ func modelFitToolAvailability(snapshot *ModelSnapshot) string {
 		return "none"
 	}
 }
-
 func observeModelFitTime(acc *modelFitAccumulator, value time.Time) {
 	if acc == nil || value.IsZero() {
 		return
@@ -511,21 +495,6 @@ func observeModelFitTime(acc *modelFitAccumulator, value time.Time) {
 		acc.LastObservedAt = &observed
 	}
 }
-
-func observeShapeTime(shape *ModelFitShape, value time.Time) {
-	if shape == nil || value.IsZero() {
-		return
-	}
-	if shape.FirstObservedAt == nil || value.Before(*shape.FirstObservedAt) {
-		observed := value
-		shape.FirstObservedAt = &observed
-	}
-	if shape.LastObservedAt == nil || value.After(*shape.LastObservedAt) {
-		observed := value
-		shape.LastObservedAt = &observed
-	}
-}
-
 func modelFitConfidence(total int) string {
 	if total >= 20 {
 		return "high"
@@ -546,7 +515,6 @@ func medianFloat(values []float64) float64 {
 	}
 	return (values[middle] + values[middle+1]) / 2
 }
-
 func percentileFloat(values []float64, percentile float64) float64 {
 	if len(values) == 0 {
 		return 0

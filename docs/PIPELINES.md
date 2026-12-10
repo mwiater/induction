@@ -26,10 +26,6 @@ bounded size and timeout checks, then passed through the same validation and
 processing path as local files. Pipeline artifacts are stored under
 `.pipeline-artifacts/<run-id>/`.
 
-For orchestration across independent pipeline sessions, see the [pipeline
-chains guide](PIPELINE-CHAINS.md). Chains reference these existing pipeline
-files and do not change the standalone pipeline contract.
-
 For portable pipeline templates whose model IDs may not exist on the local
 server, see [Pipeline templates and local model resolution](PIPELINE-TEMPLATES.md).
 

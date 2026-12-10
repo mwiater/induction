@@ -16,8 +16,6 @@ Induction expects a reachable llama.cpp-compatible server with an OpenAI-style
 
    A document workflow might extract text from a PDF, summarize each section, classify risks, and produce a final JSON report. Each stage remains configurable, inspectable, and reusable. [Pipeline authoring documentation](docs/PIPELINES.md#authoring) · [Run the examples with your own models](docs/PIPELINES.md#running-the-repository-pipelines-with-your-own-models)
 
-   Independent pipelines can also be composed into strict, resumable [pipeline chains](docs/PIPELINE-CHAINS.md) with explicit final-output, artifact, session, or no-handoff semantics.
-
 2. **Batch pipeline execution** — Run the same pipeline across many documents or images with isolated items, persisted state, retryable failures, and regenerated artifacts.
 
    A batch image workflow can analyze hundreds of product photos independently. Each image receives its own result, while failed items can be rerun without repeating successful work. [Batch pipeline documentation](docs/PIPELINES.md#batch-pipelines)
@@ -26,7 +24,7 @@ Induction expects a reachable llama.cpp-compatible server with an OpenAI-style
 
    During a travel-planning workflow, a model can use an MCP weather service to check conditions at a destination. The pipeline can also record whether the tool was available, requested, and used successfully. [MCP documentation](docs/MCP.md) · [Application Tools documentation](docs/APPLICATION-TOOLS.md)
 
-4. **Telemetry-driven model comparison** — A generated dashboard (Overview, Performance, Models, Fleet, I/O Modalities, Best Fit, Systemone Models, Intelligence, Variables, and SIA Variables) comparing real model behavior across throughput, startup cost, reasoning density, output yield, workload mix, and model fingerprints. The optional SIA-based Intelligence view is experimental.
+4. **Telemetry-driven model comparison** — A generated dashboard (Overview, Performance, Models, Fleet, I/O Modalities, Best Fit, Systemone Models, and Variables) comparing real model behavior across throughput, startup cost, reasoning density, output yield, workload mix, and model fingerprints.
 
    After running several models against real workloads, the dashboard can show which one is best for interactive prompts, deep reasoning, or high-volume processing. These comparisons use observed behavior rather than isolated benchmark results. [Dashboard documentation](docs/DASHBOARD.md)
 
@@ -123,10 +121,6 @@ go run ./cmd/induction "Hello!"
 induction "Hello!"
 ```
 
-Browser playground (experimental): `induction run playground --no-open`. It
-serves a validated cooperative challenge on `0.0.0.0` using the YAML
-configuration documented in [internal/playground](internal/playground/README.md).
-
 Induction opens its existing terminal interface, asks you to select a model,
 sends the prompt, and keeps the chat open for follow-up questions. A working
 configured backend and available models are required. The shortcut accepts one
@@ -149,10 +143,7 @@ Focused guides:
 - [MCP and application tools](docs/MCP.md)
 - [Application Tools](docs/APPLICATION-TOOLS.md)
 - [Pipelines](docs/PIPELINES.md)
-- [Pipeline chains](docs/PIPELINE-CHAINS.md)
 - [Pipeline schema and field reference](docs/PIPELINE-SCHEMA.md)
-- [Feature coverage matrix](docs/FEATURE-COVERAGE.md)
-- [Feature-freeze implementation ledger](docs/FEATURE-FREEZE.md)
 - [Model manager and inspection](docs/MODELS/MODEL-MANAGER.md)
 - [CLI reference](docs/CLI-REFERENCE.md)
 - [Dashboard metrics](docs/DASHBOARD.md)
@@ -349,12 +340,11 @@ rankings; Fleet groups models by operational strengths; I/O Modalities shows
 how images and other non-text inputs change behavior; Best Fit summarizes
 workload-oriented recommendations; and Systemone Models separates decision-
 only models from ordinary text-generation comparisons. Variables exposes the
-underlying telemetry and derived values. The optional Intelligence and SIA
-Variables views appear when an SIA report is available.
+underlying telemetry and derived values.
 
 The dashboard compares observed behavior, not general model quality or task
 accuracy. Use `.dashboardignore` to exclude model IDs from the generated
 projection. See the [dashboard guide](docs/DASHBOARD.md) for the data sources,
 filters, ranking controls, and interpretation details.
 
-<img src=".repo/06-dashboard-best-fit.png" alt="Dashboard: Intelligence" align="top"/>
+<img src=".repo/06-dashboard-best-fit.png" alt="Dashboard: Best Fit" align="top"/>
