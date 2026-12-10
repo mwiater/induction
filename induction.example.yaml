@@ -1,4 +1,17 @@
 server: your-llamacpp-inference-endpoint
+# Optional PostgreSQL pipeline source. Passwordless connection strings may be
+# configured here; credentials are read by PostgreSQL from ~/.pgpass.
+# configSources:
+#   postgres:
+#     enabled: true
+#     connectionString: host=postgres.example.internal port=5432 dbname=appdb user=induction_reader sslmode=disable
+#     writeConnectionString: host=postgres.example.internal port=5432 dbname=appdb user=induction_writer sslmode=disable
+#     connectionStringEnv: INDUCTION_POSTGRES_DSN
+#     schema: induction
+#     table: pipeline_configs
+#     connectionTimeout: 5s
+#     queryTimeout: 10s
+#     resourceBaseDir: /absolute/path/to/pipelines
 timeout: 20m
 pollInterval: 2s
 loadWaitInterval: 1s

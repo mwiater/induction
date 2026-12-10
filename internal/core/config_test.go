@@ -28,7 +28,7 @@ sidebarWidth: 40
 mcpServers:
   - mcpServerAllow: true
     mcpServerName: FEXR
-    mcpServerURL: http://192.168.0.239:4002/mcp
+    mcpServerURL: http://127.0.0.1:4002/mcp
   - mcpServerAllow: false
     mcpServerName: DISABLED
     mcpServerURL: https://example.test/mcp
@@ -64,7 +64,7 @@ resourceBudget:
 	if first.SidebarWidth != 40 {
 		t.Fatalf("unexpected sidebar width: %d", first.SidebarWidth)
 	}
-	if len(first.MCPServers) != 2 || !first.MCPServers[0].Allow || first.MCPServers[0].Name != "FEXR" || first.MCPServers[0].URL != "http://192.168.0.239:4002/mcp" || first.MCPServers[1].Allow {
+	if len(first.MCPServers) != 2 || !first.MCPServers[0].Allow || first.MCPServers[0].Name != "FEXR" || first.MCPServers[0].URL != "http://127.0.0.1:4002/mcp" || first.MCPServers[1].Allow {
 		t.Fatalf("unexpected MCP server configuration: %#v", first.MCPServers)
 	}
 	if first.ResourceBudget == nil || first.ResourceBudget.Reasoning == nil || first.ResourceBudget.Reasoning.Cutoff == nil || !first.ResourceBudget.Reasoning.Cutoff.Enabled || *first.ResourceBudget.Reasoning.Cutoff.MaxTokens != 3 {
@@ -111,7 +111,7 @@ func TestConfigValidatesMCPServers(t *testing.T) {
 		t.Fatalf("configuration without MCP servers rejected: %v", err)
 	}
 	cfg := valid()
-	cfg.MCPServers = []MCPServerConfig{{Allow: true, Name: "FEXR", URL: "http://192.168.0.239:4002/mcp"}}
+	cfg.MCPServers = []MCPServerConfig{{Allow: true, Name: "FEXR", URL: "http://127.0.0.1:4002/mcp"}}
 	if err := cfg.validate(); err != nil {
 		t.Fatalf("valid MCP configuration rejected: %v", err)
 	}

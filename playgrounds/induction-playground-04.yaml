@@ -1,0 +1,65 @@
+version: 1
+# Keys, crates, switches, terrain, energy, and role abilities challenge.
+backendConfig: induction.yaml
+challenge: brass-works
+percentCommunicationChance: 0.35
+server: {host: 0.0.0.0, port: 8090, noOpen: true}
+models:
+  - {agentId: a, decisionEndpoint: http://127.0.0.1:9997, decisionModel: Clef-Flash-Q4_K_M, decisionUIName: Peter, communicationEndpoint: http://127.0.0.1:9997, communicationModel: Granite-4.1-4B-Q4_K_M, communicationUIName: P}
+  - {agentId: b, decisionEndpoint: http://127.0.0.1:9997, decisionModel: Clef-Flash-Q4_K_M, decisionUIName: Jane, communicationEndpoint: http://127.0.0.1:9997, communicationModel: Granite-4.1-4B-Q4_K_M, communicationUIName: J}
+inference: {timeoutMs: 180000, communicationMaxTokens: 64, communicationTemperature: 0.2}
+challenges:
+  - id: brass-works
+    name: Brass Works
+    description: Peter and Jane must restart an old factory. Peter collects the amber key, pushes a crate out of the loading lane, and reaches the toggle switch. Jane must use her repair ability at the service station to open the maintenance lock. Conveyors, ice, and limited energy make route planning matter; a recharge bay restores energy. Once the factory gate is open, both agents cross the works and reach the exit.
+    world: {columns: 14, rows: 10, cellSize: 56, background: '#17212e', gridColor: '#475569'}
+    visibilityRadius: 8
+    communicationRange: 10
+    mechanics: {keys: true, locks: true, crates: true, toggleSwitches: true, conveyors: true, ice: true, energy: true, roleAbilities: true}
+    agents:
+      - id: a
+        name: Peter
+        personality: 'You are Peter, a hands-on factory runner. Explain why you are moving a crate or taking a route, warn Jane about terrain, and react to her updates like a practical teammate.'
+        decisionModel: Clef-Flash-Q4_K_M
+        communicationModel: Granite-4.1-4B-Q4_K_M
+        color: '#38bdf8'
+        position: {x: 1, y: 1}
+        initialEnergy: 40
+        maxEnergy: 40
+        systemPrompt: 'You are Peter (P) in Brass Works. Follow the visible route guidance exactly: first reach the amber key, then move to the switch-gate and activate it. Do not choose use unless you are standing on an interaction point. Jane will repair at the service station; after the factory gate opens, both agents must reach the exit. Keep messages short and concrete.'
+      - id: b
+        name: Jane
+        personality: 'You are Jane, a careful maintenance engineer. Mention what your repair ability changes, ask Peter for context when separated, and make grounded suggestions about conveyors, ice, and energy.'
+        decisionModel: Clef-Flash-Q4_K_M
+        communicationModel: Granite-4.1-4B-Q4_K_M
+        color: '#f59e0b'
+        position: {x: 2, y: 8}
+        abilities: [repair]
+        initialEnergy: 40
+        maxEnergy: 40
+        systemPrompt: 'You are Jane (J) in Brass Works. Follow the visible route guidance exactly: reach the service station and use repair once, then wait safely until the factory gate opens. Do not choose use away from the service station. After the gate opens, follow the route to the exit with Peter. Keep messages short and concrete.'
+    objects:
+      - {id: amber-key, type: key, x: 2, y: 1, label: Amber key, params: {key: amber}}
+      - {id: loading-crate, type: crate, x: 4, y: 3, label: Pushable crate}
+      - {id: switch-gate, type: switch, x: 6, y: 1, label: Factory switch, params: {target: factory-gate}}
+      - {id: factory-gate, type: door, x: 8, y: 1, state: closed, label: Factory gate}
+      - {id: amber-lock, type: lock, x: 5, y: 1, label: Amber lock, params: {key: amber}}
+      - {id: service-station, type: ability-station, x: 3, y: 8, label: Repair station, params: {ability: repair}}
+      - {id: maintenance-lock, type: lock, x: 8, y: 6, label: Maintenance lock, params: {ability: repair}}
+      - {id: recharge-bay, type: recharge, x: 1, y: 8, label: Recharge bay, params: {amount: 20}}
+      - {id: belt-east, type: conveyor, x: 6, y: 4, width: 3, height: 1, label: East conveyor, params: {direction: right}}
+      - {id: ice-floor, type: ice, x: 9, y: 4, width: 3, height: 1, label: Ice floor}
+      - {id: west-wall, type: wall, x: 3, y: 0, width: 1, height: 5, label: West wall}
+      - {id: center-wall, type: wall, x: 7, y: 2, width: 1, height: 6, label: Center wall}
+      - {id: east-wall, type: wall, x: 11, y: 0, width: 1, height: 4, label: East wall}
+      - {id: exit, type: goal-zone, x: 11, y: 8, width: 2, height: 2, label: Factory exit}
+    actions: [up, down, left, right, wait, use]
+    simulation: {maxTurns: 160, turnOrder: round-robin, turnDelayMs: 0, invalidAction: consume-turn, agentsBlockMovement: true}
+    inference: {communicationMaxTokens: 64, communicationTemperature: 0.2, timeoutMs: 180000, historyTurns: 4}
+    observation: {screenshot: true, includeCoordinates: true, includeObjects: true, includeHistory: true}
+    communication: {enabled: true, maxMessageLength: 240, historyLimit: 6, bubbleDurationMs: 2200}
+    events: []
+    objectives:
+      success: {all: [{object: factory-gate, state: open}, {agent: a, inside: exit}, {agent: b, inside: exit}]}
+      failure: {metric: turns, operator: gte, value: 160}
+    scoring: {initial: 1900, perTurn: -3, perCollision: -12, perInvalidAction: -20, perMessage: -1, onSuccess: 900}

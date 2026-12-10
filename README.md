@@ -16,6 +16,8 @@ Induction expects a reachable llama.cpp-compatible server with an OpenAI-style
 
    A document workflow might extract text from a PDF, summarize each section, classify risks, and produce a final JSON report. Each stage remains configurable, inspectable, and reusable. [Pipeline authoring documentation](docs/PIPELINES.md#authoring) · [Run the examples with your own models](docs/PIPELINES.md#running-the-repository-pipelines-with-your-own-models)
 
+   Independent pipelines can also be composed into strict, resumable [pipeline chains](docs/PIPELINE-CHAINS.md) with explicit final-output, artifact, session, or no-handoff semantics.
+
 2. **Batch pipeline execution** — Run the same pipeline across many documents or images with isolated items, persisted state, retryable failures, and regenerated artifacts.
 
    A batch image workflow can analyze hundreds of product photos independently. Each image receives its own result, while failed items can be rerun without repeating successful work. [Batch pipeline documentation](docs/PIPELINES.md#batch-pipelines)
@@ -45,6 +47,12 @@ Induction expects a reachable llama.cpp-compatible server with an OpenAI-style
    Once several models have been tested across real workloads, their historical latency, throughput, output characteristics, and workload mix can be reviewed together. This history helps identify the best model for a particular task. [Inference and session documentation](docs/INFERENCE.md) · [Dashboard documentation](docs/DASHBOARD.md)
 
 ## Dependencies
+
+### Published model evaluations
+
+`induction models evals` synchronizes structured Hugging Face evaluation metadata for the configured `/v1/models` inventory into `data/evals/model_evals.json`. These are published evidence records, not local inference measurements. `induction dashboard generate` automatically embeds that registry when it exists and reports whether it was found; if it is absent, the dashboard is generated without published evaluations.
+
+The registry uses compact schema v2. Existing v1 files are validated and migrated on a successful sync, or offline with `induction models evals --beta --migrate-only`. The offline migration keeps the original evaluation IDs and scores. Use `--repo OWNER/NAME --dry-run` for read-only source inspection, `--model ALIAS --dry-run` for one local alias, and `--debug` for per-repository source states and record counts. `evalsToInclude` in `induction.yaml` accepts the canonical families `swe-bench`, `gpqa`, `mmlu-pro`, `hle`, `terminal-bench`, `extractbench`, `ifbench`, `kev`, and `typed-decisions`; configured families are resolved from exact dataset/source identities, filtered before lineage attribution, and stale excluded records are pruned during a full sync. A run that retains valid scores but cannot establish complete discovery exits nonzero and names the incomplete model count; the registry retains known scores. Benchmark metadata is filled only by exact documented rules. Records without a known comparison protocol remain visible as raw evidence and are excluded from weighted rankings.
 
 - A running llama.cpp-compatible inference server started with the `--metrics`
   flag and using the expected OpenAI-style `/v1` API.
@@ -113,6 +121,10 @@ go run ./cmd/induction "Hello!"
 induction "Hello!"
 ```
 
+Browser playground (experimental): `induction run playground --no-open`. It
+serves a validated cooperative challenge on `0.0.0.0` using the YAML
+configuration documented in [internal/playground](internal/playground/README.md).
+
 Induction opens its existing terminal interface, asks you to select a model,
 sends the prompt, and keeps the chat open for follow-up questions. A working
 configured backend and available models are required. The shortcut accepts one
@@ -135,6 +147,7 @@ Focused guides:
 - [MCP and application tools](docs/MCP.md)
 - [Application Tools](docs/APPLICATION-TOOLS.md)
 - [Pipelines](docs/PIPELINES.md)
+- [Pipeline chains](docs/PIPELINE-CHAINS.md)
 - [Pipeline schema and field reference](docs/PIPELINE-SCHEMA.md)
 - [Feature coverage matrix](docs/FEATURE-COVERAGE.md)
 - [Feature-freeze implementation ledger](docs/FEATURE-FREEZE.md)
@@ -178,6 +191,35 @@ mcpServers:
   - mcpServerAllow: true
     mcpServerName: your-mcp-server-name
     mcpServerURL: your-mcp-server-endpoint
+
+An optional read-only PostgreSQL source accepts explicit references such as
+`induction --pipeline postgres://research`. Enable `configSources.postgres`
+and provide a passwordless `connectionString` in `induction.yaml`. For
+backwards compatibility, `connectionStringEnv` may point to an environment
+variable instead. PostgreSQL reads credentials from `~/.pgpass` or
+`PGPASSFILE`; do not put passwords in YAML.
+Database-backed pipelines that use relative local resources require an
+absolute `resourceBaseDir`.
+
+PostgreSQL utilities are available through `induction postgresql`:
+`listPipelines`, `showPipelines`, `validatePipelines`, `exportPipelines`,
+`comparePipelines`, `check`, `runPipelines`, and `syncPipelines`. The inspection
+and run commands are read-only. `syncPipelines`
+reads only immediate YAML files in `pipelines/`, adds or updates matching
+database rows, and never removes rows that are absent locally. It requires a
+database role with INSERT and UPDATE permission configured as
+`configSources.postgres.writeConnectionString`; read-only commands continue to
+use `connectionString`.
+
+`addPipelines --pipeline FILE` adds one local file without overwriting an
+existing remote name. `removePipelines` provides an interactive arrow-key list
+with Enter-key confirmation for removing an existing remote pipeline.
+
+`runPipelines` provides an interactive arrow-key list and executes the selected
+remote pipeline after Enter using the normal `--pipeline` execution path.
+
+For database provisioning, roles, grants, `.pgpass`, and network guidance, see
+[`docs/POSTGRES.md`](docs/POSTGRES.md).
 # Optional: required only for model-manager commands.
 # modelManager:
 #   searchResults: 20

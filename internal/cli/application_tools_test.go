@@ -88,7 +88,7 @@ func TestInspectAndProfileRuntimeModels(t *testing.T) {
 		if r.URL.Path != "/v1/models" {
 			t.Fatalf("unexpected path: %s", r.URL.Path)
 		}
-		body := `{"object":"list","data":[{"id":"Agents-A1-Apex-35B-A3B-MTP-I-Quality","context_length":262144,"architecture":{"input_modalities":["text","image"]},"status":{"args":["--model","/home/matt/ai/models/SC117/Agents-A1-MTP-APEX-GGUF/Agents-A1-MTP-APEX-I-Quality.gguf"]}},{"id":"Small-8B-Q4_0","context_length":32768,"architecture":{"input_modalities":["text"]},"status":{"preset":"[Small]\nmodel = /home/matt/models/author/repo/small.gguf\n"}}]}`
+		body := `{"object":"list","data":[{"id":"Agents-A1-Apex-35B-A3B-MTP-I-Quality","context_length":262144,"architecture":{"input_modalities":["text","image"]},"status":{"args":["--model","/models/agents-a1-apex.gguf"]}},{"id":"Small-8B-Q4_0","context_length":32768,"architecture":{"input_modalities":["text"]},"status":{"preset":"[Small]\nmodel = /models/small.gguf\n"}}]}`
 		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(body)), Header: make(http.Header)}, nil
 	})}
 	value, err := inspectAndProfileRuntimeModels(context.Background(), "http://llama", client)
@@ -98,7 +98,7 @@ func TestInspectAndProfileRuntimeModels(t *testing.T) {
 	for _, expected := range []string{
 		`"id":"Agents-A1-Apex-35B-A3B-MTP-I-Quality"`,
 		`"family_slug":"agents-a1-apex-35b"`,
-		`"local_path":"/home/matt/ai/models/SC117/Agents-A1-MTP-APEX-GGUF/Agents-A1-MTP-APEX-I-Quality.gguf"`,
+		`"local_path":"/models/agents-a1-apex.gguf"`,
 		`"huggingface_url":"https://huggingface.co/SC117/Agents-A1-MTP-APEX-GGUF"`,
 		`"huggingface_author":"SC117"`,
 		`"huggingface_repo":"Agents-A1-MTP-APEX-GGUF"`,
@@ -107,7 +107,7 @@ func TestInspectAndProfileRuntimeModels(t *testing.T) {
 		`"vision_supported":true`,
 		`"inferred_parameters":"35B"`,
 		`"architecture_flags":["MoE:A3B","MTP"]`,
-		`"local_path":"/home/matt/models/author/repo/small.gguf"`,
+		`"local_path":"/models/small.gguf"`,
 	} {
 		if !strings.Contains(value, expected) {
 			t.Fatalf("missing %s in runtime profiles: %s", expected, value)

@@ -1,0 +1,76 @@
+version: 1
+# Cooperative relay challenge configuration. Paths are relative to this file.
+backendConfig: induction.yaml
+challenge: aurora-relay
+percentCommunicationChance: 0.35
+server:
+  host: 0.0.0.0
+  port: 8090
+  noOpen: true
+models:
+  - agentId: a
+    decisionEndpoint: http://127.0.0.1:9997
+    decisionModel: Clef-Flash-Q4_K_M
+    decisionUIName: Clef-Flash-Q4_K_M
+    communicationEndpoint: http://127.0.0.1:9997
+    communicationModel: Granite-4.1-4B-Q4_K_M
+    communicationUIName: P
+  - agentId: b
+    decisionEndpoint: http://127.0.0.1:9997
+    decisionModel: Clef-Flash-Q4_K_M
+    decisionUIName: Clef-Flash-Q4_K_M
+    communicationEndpoint: http://127.0.0.1:9997
+    communicationModel: Granite-4.1-4B-Q4_K_M
+    communicationUIName: J
+inference:
+  timeoutMs: 180000
+  communicationMaxTokens: 128
+  communicationTemperature: 0.2
+challenges:
+  - id: aurora-relay
+    name: Aurora Relay
+    description: Peter and Jane are repairing an aurora relay split by a sealed bulkhead. Peter must carry the west-side calibration token to pad-a at (2,8), while Jane must carry the east-side calibration token to pad-b at (11,1). The two pads are on opposite sides of a winding relay maze, so share route discoveries and confirm when your pad is secure. When both pads are occupied, the bulkhead opens; Peter must then cross it and both agents must rendezvous in the eastern harbor.
+    world: {columns: 14, rows: 10, cellSize: 56, background: '#111827', gridColor: '#374151'}
+    agents:
+      - id: a
+        name: Peter
+        personality: 'You are Peter, a patient relay technician: spatially aware, concise, and genuinely cooperative. Talk like a real teammate in an ongoing conversation: react to Jane''s latest update, explain why your next move matters, and share small discoveries naturally. Ask for confirmation when timing matters, and never sound like you are issuing a canned status report.'
+        decisionModel: Clef-Flash-Q4_K_M
+        communicationModel: Granite-4.1-4B-Q4_K_M
+        color: '#38bdf8'
+        position: {x: 1, y: 1}
+        systemPrompt: 'You are Peter (P), a patient relay technician in Aurora Relay. Reach and occupy west calibration pad-a at (2,8), then hold it until Jane reaches east calibration pad-b at (11,1). Navigate around the walls, communicate landmarks and progress in response to Jane''s actual messages, and do not leave your pad before the bulkhead opens. Once it opens, cross the bulkhead and rendezvous with Jane in the eastern harbor at the exit. Speak like a teammate in a continuing conversation: acknowledge what Jane just said, explain your own next step, and avoid repetitive status-report language.'
+      - id: b
+        name: Jane
+        personality: 'You are Jane, an upbeat systems navigator: observant, practical, and generous with information. Talk like a real teammate in an ongoing conversation: respond to Peter''s latest update, connect your suggestion to what just happened, and share useful landmarks without repeating a script. You care about the pair arriving safely together.'
+        decisionModel: Clef-Flash-Q4_K_M
+        communicationModel: Granite-4.1-4B-Q4_K_M
+        color: '#f59e0b'
+        position: {x: 12, y: 8}
+        systemPrompt: 'You are Jane (J), an upbeat systems navigator in Aurora Relay. Reach and occupy east calibration pad-b at (11,1), then hold it while Peter reaches west calibration pad-a at (2,8). Use the maze walls and coordinates, share route discoveries in response to Peter''s actual messages, and remain on your pad until the bulkhead opens before heading to the eastern harbor exit. Speak like a teammate in a continuing conversation: acknowledge what Peter just said, explain your own next step, and avoid repetitive status-report language.'
+    objects:
+      - {id: plate-a, type: pressure-plate, x: 2, y: 8, label: West token}
+      - {id: plate-b, type: pressure-plate, x: 11, y: 1, label: East token}
+      - {id: west-wall, type: wall, x: 3, y: 0, width: 1, height: 6, label: West divider}
+      - {id: west-turn, type: wall, x: 5, y: 4, width: 1, height: 6, label: West turn}
+      - {id: east-wall, type: wall, x: 10, y: 0, width: 1, height: 5, label: East divider}
+      # Leave the gate-level cell open so the west-side courier can enter the east maze.
+      - {id: east-turn, type: wall, x: 8, y: 0, width: 1, height: 4, label: East turn}
+      - {id: bulkhead-top, type: wall, x: 7, y: 0, width: 1, height: 4, label: Bulkhead wall}
+      - {id: gate, type: door, x: 7, y: 4, state: closed, label: Sealed bulkhead}
+      - {id: bulkhead-bottom, type: wall, x: 7, y: 5, width: 1, height: 5, label: Bulkhead wall}
+      - {id: exit, type: goal-zone, x: 11, y: 4, width: 2, height: 2, label: Eastern harbor}
+    actions: [up, down, left, right, wait]
+    simulation: {maxTurns: 140, turnOrder: round-robin, turnDelayMs: 0, invalidAction: consume-turn, agentsBlockMovement: true}
+    inference: {communicationMaxTokens: 128, communicationTemperature: 0.2, timeoutMs: 180000, historyTurns: 8}
+    observation: {screenshot: true, includeCoordinates: true, includeObjects: true, includeHistory: true}
+    communication: {enabled: true, maxMessageLength: 160, historyLimit: 10, bubbleDurationMs: 2200}
+    events:
+      - id: open-gate
+        once: true
+        when: {all: [{object: plate-a, state: active}, {object: plate-b, state: active}]}
+        then: [{action: set-state, target: gate, value: open}]
+    objectives:
+      success: {all: [{object: gate, state: open}, {agent: a, inside: exit}, {agent: b, inside: exit}]}
+      failure: {metric: turns, operator: gte, value: 140}
+    scoring: {initial: 1800, perTurn: -3, perCollision: -10, perInvalidAction: -20, perMessage: -1, onSuccess: 900}

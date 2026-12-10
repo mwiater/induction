@@ -51,8 +51,8 @@ func TestPipelineSchemaRootExamplesHaveNativeValidationCoverage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(paths) != 38 {
-		t.Fatalf("root pipeline count = %d, want 38", len(paths))
+	if len(paths) != 39 {
+		t.Fatalf("root pipeline count = %d, want 39", len(paths))
 	}
 	for _, path := range paths {
 		if _, err := LoadPipeline(path); err != nil {

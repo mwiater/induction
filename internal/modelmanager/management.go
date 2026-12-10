@@ -53,6 +53,23 @@ type Verification struct {
 	Status string `json:"status"`
 	// SizeBytes stores the value represented by this member.
 	SizeBytes int64 `json:"sizeBytes"`
+	// Files stores per-shard verification results for a sharded installation.
+	Files []FileVerification `json:"files,omitempty"`
+}
+
+// FileVerification contains the digest result for one artifact in a sharded
+// installation.
+type FileVerification struct {
+	// ModelFile stores the repository-relative artifact path.
+	ModelFile string `json:"modelFile"`
+	// ExpectedSHA256 stores the digest recorded in the manifest.
+	ExpectedSHA256 string `json:"expectedSha256"`
+	// ActualSHA256 stores the digest computed from the artifact.
+	ActualSHA256 string `json:"actualSha256,omitempty"`
+	// SizeBytes stores the artifact size recorded in the manifest.
+	SizeBytes int64 `json:"sizeBytes"`
+	// Status stores the verification status for this artifact.
+	Status string `json:"status"`
 }
 
 // Verify hashes installation and compares it with the recorded manifest digest.
@@ -64,18 +81,27 @@ func Verify(ctx context.Context, installation Installation) (Verification, error
 			return result, nil
 		}
 		for i, file := range installation.Manifest.Files {
+			fileResult := FileVerification{ModelFile: file.ModelFile, ExpectedSHA256: file.SHA256, SizeBytes: file.SizeBytes, Status: "VERIFIED"}
 			actual, err := HashFile(ctx, installation.ArtifactPaths[i])
 			if os.IsNotExist(err) {
+				fileResult.Status = "MISSING"
+				result.Files = append(result.Files, fileResult)
 				result.Status = "MISSING"
 				return result, nil
 			}
 			if err != nil {
 				return result, err
 			}
+			fileResult.ActualSHA256 = actual
+			result.Files = append(result.Files, fileResult)
 			result.SizeBytes += file.SizeBytes
 			if file.SHA256 == "" {
+				fileResult.Status = "UNVERIFIED"
+				result.Files[len(result.Files)-1] = fileResult
 				result.Status = "UNVERIFIED"
 			} else if !strings.EqualFold(actual, file.SHA256) {
+				fileResult.Status = "CHANGED"
+				result.Files[len(result.Files)-1] = fileResult
 				result.Status = "CHANGED"
 				return result, nil
 			}
@@ -105,13 +131,8 @@ func Verify(ctx context.Context, installation Installation) (Verification, error
 // FindInstallation returns the installation matching a repository or model ID.
 func FindInstallation(index InstalledIndex, model string) (Installation, error) {
 	for _, item := range index.Installations {
-		if item.Manifest.RepositoryID+"/"+item.Manifest.ModelFile == model {
+		if InstallationMatches(item, model) {
 			return item, nil
-		}
-		for _, file := range item.Manifest.Files {
-			if item.Manifest.RepositoryID+"/"+file.ModelFile == model {
-				return item, nil
-			}
 		}
 	}
 	return Installation{}, fmt.Errorf("installed model %q not found", model)

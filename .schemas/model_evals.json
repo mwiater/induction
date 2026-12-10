@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Induction published model evaluations registry (compact v2)",
+  "type": "object",
+  "required": ["schema_version", "metadata", "models", "repositories", "evaluations"],
+  "properties": {
+    "schema_version": {"const": 2},
+    "metadata": {"type": "object", "required": ["created_at", "last_updated"], "properties": {"created_at": {"type": "string", "format": "date-time"}, "last_updated": {"type": "string", "format": "date-time"}, "catalog_version": {"type": "string"}}, "additionalProperties": false},
+    "models": {"type": "object", "additionalProperties": {"$ref": "#/$defs/model"}},
+    "repositories": {"type": "object", "additionalProperties": {"$ref": "#/$defs/repository"}},
+    "evaluations": {"type": "object", "additionalProperties": {"$ref": "#/$defs/evaluation"}}
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "group": {"type": "object", "required": ["attribution", "evaluation_ids"], "properties": {"attribution": {"enum": ["exact_artifact", "direct_repository", "inherited_base", "unknown"]}, "evaluation_ids": {"type": "array", "uniqueItems": true, "items": {"type": "string"}}, "evaluated_repository": {"type": "string"}, "lineage_depth": {"type": "integer", "minimum": 0}, "lineage_paths": {"type": "array", "items": {"type": "array", "items": {"type": "string"}}}, "evidence": {"type": "object"}, "provisional": {"type": "boolean"}}, "additionalProperties": true},
+    "model": {"type": "object", "required": ["active", "evaluation_status", "discovery_status", "first_discovered", "last_updated", "evaluation_groups"], "properties": {"active": {"type": "boolean"}, "repository_id": {"type": "string"}, "model_path": {"type": "string"}, "artifact_path": {"type": "string"}, "quantization": {"type": "string"}, "evaluation_groups": {"type": "array", "items": {"$ref": "#/$defs/group"}}, "historical_refs": {"type": "array"}, "base_models": {"type": "array"}, "lineage": {"type": "array"}, "evaluation_status": {"enum": ["direct", "inherited", "unavailable", "unresolved"]}, "discovery_status": {"enum": ["complete", "partial", "failed"]}, "diagnostic_codes": {"type": "array", "items": {"type": "string"}}, "first_discovered": {"type": "string", "format": "date-time"}, "last_updated": {"type": "string", "format": "date-time"}}, "additionalProperties": true},
+    "repository": {"type": "object", "required": ["source_states", "first_discovered", "last_updated"], "properties": {"revision": {"type": "string"}, "base_models": {"type": "array", "items": {"type": "object", "required": ["parent", "relationship", "evidence"]}}, "source_states": {"type": "object", "additionalProperties": {"type": "string"}}, "first_discovered": {"type": "string", "format": "date-time"}, "last_updated": {"type": "string", "format": "date-time"}}, "additionalProperties": true},
+    "evaluation": {"type": "object", "required": ["source_repository", "source_type", "source_locator", "dataset_id", "metric_value", "content_hash", "status", "first_discovered", "last_updated"], "properties": {"source_repository": {"type": "string"}, "source_type": {"enum": ["modern_api", "modern_yaml", "legacy_model_index"]}, "source_locator": {"type": "string"}, "dataset_id": {"type": "string"}, "benchmark_family": {"type": "string", "enum": ["swe-bench", "gpqa", "mmlu-pro", "hle", "terminal-bench", "extractbench", "ifbench", "kev", "typed-decisions"]}, "metric_value": {"type": ["number", "string"]}, "verified": {"type": "boolean"}, "submitter": {"type": "string"}, "source_extra": {"type": "object"}, "content_hash": {"type": "string"}, "status": {"enum": ["active", "withdrawn"]}, "first_discovered": {"type": "string", "format": "date-time"}, "last_updated": {"type": "string", "format": "date-time"}}, "additionalProperties": true}
+  }
+}

@@ -64,6 +64,37 @@ type ChatSession = core.ChatSession
 // ChatSessionSummary is the public API alias for the corresponding core type.
 type ChatSessionSummary = core.ChatSessionSummary
 
+// SessionSummaryOptions selects persisted inference-data directories to scan.
+type SessionSummaryOptions = core.SessionSummaryOptions
+
+// SessionSummary is a deterministic inventory and operational summary.
+type SessionSummary = core.SessionSummary
+type SessionSummarySessions = core.SessionSummarySessions
+type SessionSummaryBatches = core.SessionSummaryBatches
+type SessionSummaryArtifacts = core.SessionSummaryArtifacts
+type SessionSummaryPipeline = core.SessionSummaryPipeline
+type SessionSummaryModel = core.SessionSummaryModel
+type SessionSummaryCatalogModel = core.SessionSummaryCatalogModel
+type SessionSummaryFailure = core.SessionSummaryFailure
+type SessionSummaryReconciliation = core.SessionSummaryReconciliation
+
+// ChainDefinition is the validated user-facing chain configuration.
+type ChainDefinition = core.ChainDefinition
+type ChainPipelineRef = core.ChainPipelineRef
+type ChainContextConfig = core.ChainContextConfig
+type ChainOverflow = core.ChainOverflow
+type ChainSessionMetadata = core.ChainSessionMetadata
+type ChainManifest = core.ChainManifest
+type ChainRunOptions = core.ChainRunOptions
+type ChainEvent = core.ChainEvent
+type ChainStageManifest = core.ChainStageManifest
+type ChainAttemptManifest = core.ChainAttemptManifest
+
+const (
+	ChainOverflowError    = core.ChainOverflowError
+	ChainOverflowTruncate = core.ChainOverflowTruncate
+)
+
 // ChoiceLogprobs is the public API alias for the corresponding core type.
 type ChoiceLogprobs = core.ChoiceLogprobs
 
@@ -473,6 +504,11 @@ func BuildDashboardMetrics(sessionsDirectory string) (*DashboardMetrics, error) 
 	return core.BuildDashboardMetrics(sessionsDirectory)
 }
 
+// BuildSessionSummary scans persisted sessions, batches, and pipeline artifacts.
+func BuildSessionSummary(options SessionSummaryOptions) (*SessionSummary, error) {
+	return core.BuildSessionSummary(options)
+}
+
 // Chat delegates to the corresponding core package operation.
 func Chat(ctx context.Context, endpoint string, req *ChatRequest, options ...ClientOption) (*Interaction, error) {
 	return core.Chat(ctx, endpoint, req, options...)
@@ -633,6 +669,11 @@ func LoadModel(ctx context.Context, endpoint, model string, options ...ClientOpt
 // LoadPipeline delegates to the corresponding core package operation.
 func LoadPipeline(path string) (*Pipeline, error) { return core.LoadPipeline(path) }
 
+// LoadPipelineWithConfig loads a pipeline using the supplied global settings.
+func LoadPipelineWithConfig(path string, config *Config) (*Pipeline, error) {
+	return core.LoadPipelineWithConfig(path, config)
+}
+
 // NewClient delegates to the corresponding core package operation.
 func NewClient(ctx context.Context, endpoint string, options ...ClientOption) *Client {
 	return core.NewClient(ctx, endpoint, options...)
@@ -740,6 +781,12 @@ func WithConfigPath(path string) ClientOption { return core.WithConfigPath(path)
 // WithHTTPClient delegates to the corresponding core package operation.
 func WithHTTPClient(c *http.Client) ClientOption { return core.WithHTTPClient(c) }
 
+// WithKeepModelsLoaded delegates to the corresponding core package operation.
+func WithKeepModelsLoaded() ClientOption { return core.WithKeepModelsLoaded() }
+
+// WithMaxModels delegates to the corresponding core package operation.
+func WithMaxModels(maxModels int) ClientOption { return core.WithMaxModels(maxModels) }
+
 // WithInferenceCompleted delegates to the corresponding core package operation.
 func WithInferenceCompleted(callback func(*ModelSnapshot, string)) ClientOption {
 	return core.WithInferenceCompleted(callback)
@@ -775,6 +822,27 @@ func WithPollInterval(d time.Duration) ClientOption { return core.WithPollInterv
 
 // WithSessionSaved delegates to the corresponding core package operation.
 func WithSessionSaved(callback func(string)) ClientOption { return core.WithSessionSaved(callback) }
+
+// WithInitialUserSuffix appends chain handoff data to the first pipeline prompt.
+func WithInitialUserSuffix(suffix string) ClientOption { return core.WithInitialUserSuffix(suffix) }
+
+// WithChainMetadata records optional chain lineage on a persisted session.
+func WithChainMetadata(metadata ChainSessionMetadata) ClientOption {
+	return core.WithChainMetadata(metadata)
+}
+
+// LoadChain validates a chain definition and every referenced pipeline.
+func LoadChain(path string) (*ChainDefinition, error) { return core.LoadChain(path) }
+func RunChain(ctx context.Context, path string, options ChainRunOptions) (*ChainManifest, error) {
+	return core.RunChain(ctx, path, options)
+}
+func RunChainResume(ctx context.Context, id, path string, options ChainRunOptions) (*ChainManifest, error) {
+	return core.RunChainResume(ctx, id, path, options)
+}
+func RunChainResumeByID(ctx context.Context, id string, options ChainRunOptions) (*ChainManifest, error) {
+	return core.RunChainResumeByID(ctx, id, options)
+}
+func ListChainManifests(root string) ([]ChainManifest, error) { return core.ListChainManifests(root) }
 
 // WithUnloadOthers delegates to the corresponding core package operation.
 func WithUnloadOthers(enabled bool) SwitchOption { return core.WithUnloadOthers(enabled) }

@@ -133,6 +133,9 @@ func RunPipelineItemWithObserver(ctx context.Context, client *Client, pipeline *
 			}
 			request.Grammar = step.Output.Grammar
 		}
+		if request.ResponseFormat != nil || request.JSONSchema != nil || strings.TrimSpace(request.Grammar) != "" {
+			disablePipelineToolsForStructuredOutput(&request)
+		}
 		if step.Parameters != nil {
 			request.Temperature = step.Parameters.Temperature
 			request.TopP = step.Parameters.TopP

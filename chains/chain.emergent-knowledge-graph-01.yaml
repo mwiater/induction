@@ -1,0 +1,8 @@
+name: emergent-knowledge-graph-01
+context:
+  overflow: error
+pipelines:
+  - pipeline: pipelines/pipeline.emergent-knowledge-graph-01.profile.yaml
+    inherit: none
+  - pipeline: pipelines/pipeline.emergent-knowledge-graph-01.graph.yaml
+    inherit: final

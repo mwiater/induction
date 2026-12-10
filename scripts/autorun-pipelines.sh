@@ -14,9 +14,11 @@
 
 set -u -o pipefail
 
-models=(
-  "Inkling-2-Mini-26B-A3B-Q4_K_XL"
-)
+#models=(
+#  "Inkling-2-Mini-26B-A3B-Q4_K_XL"
+#)
+
+models=("Ripple-65B-Preview-AD-Q4_K_M")
 
 usage() {
   cat <<'EOF'

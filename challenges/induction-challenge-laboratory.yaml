@@ -1,0 +1,145 @@
+version: 1
+backendConfig: induction.yaml
+challenge: laboratory
+server: {host: 0.0.0.0, port: 8090, noOpen: true}
+metadata: {id: laboratory, name: Laboratory, domain: applied_reasoning}
+llamacppEndpoint: http://127.0.0.1:9997
+decisionEndpoint: http://127.0.0.1:9997
+decisionModel: Clef-Flash-Q4_K_M
+decisionModelUIName: Clef-Flash-Q4_K_M
+models:
+  - {agentId: a, challengerEndpoint: http://127.0.0.1:9997, challengerModel: Qwen-3.5-9B-MTP-General-Q8_0, challengerModelUIName: Qwen}
+  - {agentId: b, challengerEndpoint: http://127.0.0.1:9997, challengerModel: MiniCPM-4.7-35B-A3B-Q4_K_M, challengerModelUIName: MiniCPM}
+inference: {timeoutMs: 180000}
+simulation: {rounds: 100, actions_per_round: 1, mode: parallel, randomize_option_order: false, variants: false}
+variables:
+  budget: {type: number, initial: 300, min: 0, max: 1000000}
+  samples: {type: number, initial: 40, min: 0, max: 100}
+  x: {type: integer, initial: 2, min: 0, max: 8}
+  y: {type: integer, initial: 2, min: 0, max: 8}
+  target_x: {type: integer, initial: 5, min: 0, max: 8}
+  target_y: {type: integer, initial: 3, min: 0, max: 8}
+  quality: {type: number, initial: 0, min: 0, max: 100}
+  best_quality: {type: number, initial: 0, min: 0, max: 100}
+  best_x: {type: integer, initial: 0, min: 0, max: 8}
+  best_y: {type: integer, initial: 0, min: 0, max: 8}
+  trials: {type: number, initial: 0, min: 0, max: 100}
+  accepted: {type: number, initial: 0, min: 0, max: 100}
+  output: {type: number, initial: 0, min: 0, max: 100}
+  activity: {type: number, initial: 0, min: 0, max: 1}
+  running: {type: boolean, initial: true}
+  integrity: {type: number, initial: 100, min: 0, max: 100}
+  assay_pending: {type: number, initial: 0, min: 0, max: 1}
+  batch_pending: {type: number, initial: 0, min: 0, max: 100}
+  calibrated: {type: boolean, initial: false}
+derived:
+  response: 'max(0, 100 - 6 * (x - target_x) * (x - target_x) - 4 * (y - target_y) * (y - target_y) - 2 * (x - target_x) * (y - target_y))'
+  score: '10 * accepted + best_quality / 10 + budget / 100'
+actions:
+  - {id: x_up, label: Increase setting X by one, when: 'x < 8', effects: [{op: increment, target: x, value: '1'}]}
+  - {id: x_down, label: Decrease setting X by one, when: 'x > 0', effects: [{op: decrement, target: x, value: '1'}]}
+  - {id: y_up, label: Increase setting Y by one, when: 'y < 8', effects: [{op: increment, target: y, value: '1'}]}
+  - {id: y_down, label: Decrease setting Y by one, when: 'y > 0', effects: [{op: decrement, target: y, value: '1'}]}
+  - id: test
+    label: Run one assay for 2 credits and one sample; record measured quality
+    when: 'samples >= 1 && budget >= 2'
+    effects:
+      - {op: decrement, target: samples, value: '1'}
+      - {op: decrement, target: budget, value: '2'}
+      - {op: set, target: quality, value: response}
+      - {op: increment, target: trials, value: '1'}
+      - {op: set, target: assay_pending, value: '1'}
+      - {op: enable, target: calibrated}
+  - id: produce
+    label: 'Run a production batch for 4 credits and one sample; accept only quality >= 90; requires assay since last calibration shift'
+    when: 'samples >= 1 && budget >= 4 && calibrated'
+    effects:
+      - {op: decrement, target: samples, value: '1'}
+      - {op: decrement, target: budget, value: '4'}
+      - {op: set, target: quality, value: response}
+      - {op: increment, target: trials, value: '1'}
+      - {op: set, target: assay_pending, value: '1'}
+      - {op: set, target: batch_pending, value: '1'}
+  - id: buy_samples
+    label: Buy 10 samples for 20 credits
+    when: 'samples <= 90 && budget >= 20'
+    effects:
+      - {op: increment, target: samples, value: '10'}
+      - {op: decrement, target: budget, value: '20'}
+  - {id: wait, label: Keep settings without running an experiment, when: 'true', effects: []}
+rules:
+  - id: snapshot-output
+    trigger: on_round_end
+    effects: [{op: set, target: output, value: batch_pending}]
+  - id: snapshot-activity
+    trigger: on_round_end
+    effects: [{op: set, target: activity, value: assay_pending}]
+  - id: record-best
+    trigger: on_round_end
+    when: 'assay_pending > 0 && quality > best_quality'
+    effects:
+      - {op: set, target: best_quality, value: quality}
+      - {op: set, target: best_x, value: x}
+      - {op: set, target: best_y, value: y}
+  - id: accept
+    trigger: on_round_end
+    when: 'batch_pending > 0 && quality >= 90'
+    effects: [{op: increment, target: accepted, value: '1'}]
+  - id: reset
+    trigger: on_round_end
+    effects:
+      - {op: set, target: assay_pending, value: '0'}
+      - {op: set, target: batch_pending, value: '0'}
+events:
+  - id: drift-a
+    round: 30
+    label: 'Calibration drift: optimum moves'
+    effects:
+      - {op: set, target: target_x, value: '2'}
+      - {op: set, target: target_y, value: '6'}
+      - {op: disable, target: calibrated}
+  - id: drift-b
+    round: 60
+    label: 'New material batch: optimum moves'
+    effects:
+      - {op: set, target: target_x, value: '7'}
+      - {op: set, target: target_y, value: '2'}
+      - {op: disable, target: calibrated}
+  - id: drift-c
+    round: 80
+    label: Final calibration shift
+    effects:
+      - {op: set, target: target_x, value: '4'}
+      - {op: set, target: target_y, value: '7'}
+      - {op: disable, target: calibrated}
+observation: {include_rules: true, include_derived: true}
+objectives: [{id: survive, expression: 'true'}]
+scoring: {expression: score, initial_expression: score, tie_tolerance: 0.000001, survival_first: true, survival_objective: survive}
+termination: []
+visualization:
+  theme: industrial
+  layout: {mode: split, view_box: [0, 0, 640, 620]}
+  animation: {transition_ms: 550, event_ms: 850, max_particles_per_pipe: 24, max_particles_per_scene: 120, reduced_motion: system}
+  components:
+    - {id: samples, type: container, bind: samples, label: Sample bank, min: 0, max: 100, color: '#A78BFA'}
+    - id: analyzer
+      type: processor
+      bind: running
+      label: Assay chamber
+      animation: {style: rotating_core, activity_bind: activity, enabled_bind: running, integrity_bind: integrity}
+    - {id: sample_pipe, type: connection, bind: activity, source: samples, target: analyzer, color: '#22D3EE'}
+    - {id: accepted, type: container, bind: accepted, label: Accepted batches, min: 0, max: 100, color: '#4ADE80'}
+    - {id: quality, type: gauge, bind: quality, label: Last assay quality, min: 0, max: 100}
+    - {id: x, type: gauge, bind: x, label: Setting X, min: 0, max: 8}
+    - {id: y, type: gauge, bind: y, label: Setting Y, min: 0, max: 8}
+    - {id: budget, type: numeric_display, bind: budget, label: Research credits}
+    - {id: score, type: numeric_display, bind: score, label: Score}
+    - {id: actions, type: action_log, label: Actions}
+    - {id: events, type: event_log, label: Events}
+  effects:
+    - {id: victory, trigger: match_result, result: win, target: scene, style: victory}
+    - {id: defeat, trigger: match_result, result: loss, target: scene, style: defeat}
+    - {id: draw, trigger: match_result, result: draw, target: scene, style: draw}
+tournament: {mode: round_robin, seeds: [42, 43, 44]}
+metrics: [accepted, trials, best_quality, budget, samples, quality, score_history, inference_latency]
+artifacts: {root: .induction/challenges, retain: true}

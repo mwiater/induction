@@ -118,6 +118,13 @@ func (m *InstalledModel) operationCmd() tea.Cmd {
 			if err != nil {
 				return installedOperationMsg{err: err}
 			}
+			if len(verification.Files) > 0 {
+				lines := []string{fmt.Sprintf("%s (%d shards)", verification.Status, len(verification.Files))}
+				for _, file := range verification.Files {
+					lines = append(lines, fmt.Sprintf("%s\n  Expected: %s\n  Actual: %s", file.ModelFile, file.ExpectedSHA256, file.ActualSHA256))
+				}
+				return installedOperationMsg{text: strings.Join(lines, "\n")}
+			}
 			return installedOperationMsg{text: fmt.Sprintf("%s\nExpected: %s\nActual: %s", verification.Status, verification.ExpectedSHA256, verification.ActualSHA256)}
 		case ActionRemove:
 			if err := RemoveInstallation(options.ModelsPath, selected); err != nil {

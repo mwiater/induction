@@ -30,4 +30,19 @@ The runner substitutes ordinary generation models and discovers decision-capable
 | Application tools | 12 | configured application-tool calls | tool-enabled runtime and local files |
 | Parameters/recommendations | 2 | generation parameters and recommendation workflow | generation model and relevant history |
 
-The catalog contains 38 root YAML files. Specialized or network-dependent examples may be blocked in a live run; that is evidence to record, not a pass. No example embeds credentials, private endpoints, or synthetic dashboard telemetry.
+The catalog contains 39 root YAML files. Specialized or network-dependent examples may be blocked in a live run; that is evidence to record, not a pass. No example embeds credentials, private endpoints, or synthetic dashboard telemetry.
+
+## Chained proof of concept
+
+The emergent knowledge graph pipeline also has a complete working chain
+reconstruction. Validate it before running against a configured inference
+server:
+
+```bash
+induction chain --validate chains/chain.emergent-knowledge-graph-01.yaml
+```
+
+See [`docs/PIPELINE-CHAINS.md`](../docs/PIPELINE-CHAINS.md) for chain
+semantics and [`chains/chain.emergent-knowledge-graph-01.yaml`](../chains/chain.emergent-knowledge-graph-01.yaml)
+for the definition. Its stage pipelines live in
+[`chains/pipelines/`](../chains/pipelines/), not in this root pipeline catalog.

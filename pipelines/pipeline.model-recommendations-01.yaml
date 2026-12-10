@@ -58,7 +58,7 @@ steps:
       MCP tools and return only the requested values.
     userPrompt: |
       Use `fetch_url_as_JSON` to fetch all data from:
-      http://192.168.0.239:9998/v1/models
+      http://127.0.0.1:9998/v1/models
 
       From the returned JSON, identify the model IDs in the server's model
       catalog and return a simple JSON list named `Local Models` containing only

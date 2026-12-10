@@ -1,0 +1,74 @@
+version: 1
+# Existing Induction backend configuration. Paths are relative to this file.
+backendConfig: induction.yaml
+challenge: cooperative-switches
+percentCommunicationChance: 0.35
+server:
+  host: 0.0.0.0
+  # Keep this distinct from the llama.cpp backend port in induction.yaml.
+  port: 8090
+  noOpen: true
+models:
+  # Each request explicitly switches through Induction's existing
+  # unload-others/load lifecycle.
+  - agentId: a
+    decisionEndpoint: http://127.0.0.1:9997
+    decisionModel: Clef-Flash-Q4_K_M
+    decisionUIName: Clef-Flash-Q4_K_M
+    communicationEndpoint: http://127.0.0.1:9997
+    communicationModel: Granite-4.1-4B-Q4_K_M
+    communicationUIName: G1
+  - agentId: b
+    decisionEndpoint: http://127.0.0.1:9997
+    decisionModel: Clef-Flash-Q4_K_M
+    decisionUIName: Clef-Flash-Q4_K_M
+    communicationEndpoint: http://127.0.0.1:9997
+    communicationModel: Granite-4.1-4B-Q4_K_M
+    communicationUIName: G2
+inference:
+  timeoutMs: 180000
+  communicationMaxTokens: 128
+  communicationTemperature: 0.2
+challenges:
+  - id: cooperative-switches
+    name: Cooperative Switches
+    description: G1 (agent a) must move to and activate plate-a at (3,1). G2 (agent b) must move to and activate plate-b at (3,6). From the starting positions, both agents must move right toward their assigned pressure plate; moving down or up first moves away from the target. After both plates are active, the gate opens and both agents must cross to the exit.
+    world: {columns: 12, rows: 8, cellSize: 64, background: '#17212e', gridColor: '#344254'}
+    agents:
+      - id: a
+        name: G1
+        personality: You are warm, methodical, and encouraging. You think aloud briefly, acknowledge G2's ideas, and prefer cooperative language such as "I think...", "That worked...", and "Could you...". You are calm when plans change and never sound bossy.
+        decisionModel: Clef-Flash-Q4_K_M
+        communicationModel: Granite-4.1-4B-Q4_K_M
+        color: '#60a5fa'
+        position: {x: 1, y: 1}
+        systemPrompt: 'You are G1 (internal agent a). You are warm, methodical, and encouraging. Think aloud briefly, acknowledge G2, and speak as a teammate rather than issuing commands. Move toward and activate plate-a at (3,1). From the starting position (1,1), your first move must be right, then right again to reach the plate. Do not move down or up because those moves increase your distance from plate-a. Coordinate with G2 (internal agent b), and after the gate opens help both agents reach the exit.'
+      - id: b
+        name: G2
+        personality: You are upbeat, observant, and thoughtful. You notice useful details about the board, share credit, and use friendly conversational language. You offer suggestions as invitations, not commands, and you reassure G1 when correcting course.
+        decisionModel: Clef-Flash-Q4_K_M
+        communicationModel: Granite-4.1-4B-Q4_K_M
+        color: '#fbbf24'
+        position: {x: 1, y: 6}
+        systemPrompt: 'You are G2 (internal agent b). You are upbeat, observant, and thoughtful. Notice useful board details, share credit, and offer suggestions as invitations rather than commands. Move toward and activate plate-b at (3,6). From the starting position (1,6), your first move must be right, then right again to reach the plate. Do not move up or down because those moves increase your distance from plate-b. Coordinate with G1 (internal agent a), and after the gate opens help both agents reach the exit.'
+    objects:
+      - {id: plate-a, type: pressure-plate, x: 0, y: 0, label: P1}
+      - {id: plate-b, type: pressure-plate, x: 5, y: 7, label: P2}
+      - {id: wall-top, type: wall, x: 6, y: 0, width: 1, height: 3}
+      - {id: gate, type: door, x: 6, y: 3, state: closed, label: Gate}
+      - {id: wall-bottom, type: wall, x: 6, y: 4, width: 1, height: 4}
+      - {id: exit, type: goal-zone, x: 9, y: 3, width: 2, height: 2, label: Exit}
+    actions: [up, down, left, right, wait]
+    simulation: {maxTurns: 80, turnOrder: round-robin, turnDelayMs: 0, invalidAction: consume-turn, agentsBlockMovement: true}
+    inference: {communicationMaxTokens: 128, communicationTemperature: 0.2, timeoutMs: 180000, historyTurns: 6}
+    observation: {screenshot: true, includeCoordinates: true, includeObjects: true, includeHistory: true}
+    communication: {enabled: true, maxMessageLength: 160, historyLimit: 8, bubbleDurationMs: 2000}
+    events:
+      - id: open-gate
+        once: true
+        when: {all: [{object: plate-a, state: active}, {object: plate-b, state: active}]}
+        then: [{action: set-state, target: gate, value: open}]
+    objectives:
+      success: {all: [{object: gate, state: open}, {agent: a, inside: exit}, {agent: b, inside: exit}]}
+      failure: {metric: turns, operator: gte, value: 80}
+    scoring: {initial: 1000, perTurn: -5, perCollision: -10, perInvalidAction: -20, perMessage: -1, onSuccess: 500}

@@ -50,6 +50,56 @@ func TestSessionsPurgeCommandIsRegistered(t *testing.T) {
 	}
 }
 
+func TestSessionsSummarizeCommandIsRegistered(t *testing.T) {
+	command := NewRootCommand()
+	sessions, _, err := command.Find([]string{"sessions"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	summarize, _, err := sessions.Find([]string{"summarize"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if summarize.Use != "summarize" {
+		t.Fatalf("unexpected summarize command: %q", summarize.Use)
+	}
+}
+
+func TestSessionsInspectLatest(t *testing.T) {
+	workspace := t.TempDir()
+	t.Chdir(workspace)
+	if err := os.Mkdir(".sessions", 0o700); err != nil {
+		t.Fatal(err)
+	}
+	old := `{"version":1,"id":"00000000-0000-4000-8000-000000000001","type":"direct","saved":true,"title":"old","model":"model","created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z","messages":[{"role":"user","content":"old"}],"snapshots":[]}`
+	latest := `{"version":1,"id":"00000000-0000-4000-8000-000000000002","type":"direct","saved":true,"title":"latest","model":"model","created_at":"2026-01-02T00:00:00Z","updated_at":"2026-01-02T00:00:00Z","messages":[{"role":"user","content":"latest"}],"snapshots":[]}`
+	if err := os.WriteFile(filepath.Join(".sessions", "old.json"), []byte(old), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(".sessions", "latest.json"), []byte(latest), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	command := NewRootCommand()
+	var out bytes.Buffer
+	command.SetOut(&out)
+	command.SetErr(&out)
+	command.SetArgs([]string{"sessions", "inspect", "--latest"})
+	if err := command.Execute(); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), "★ You: latest") || strings.Contains(out.String(), "★ You: old") {
+		t.Fatalf("unexpected transcript: %q", out.String())
+	}
+}
+
+func TestSessionsInspectLatestRejectsSessionPath(t *testing.T) {
+	command := NewRootCommand()
+	command.SetArgs([]string{"sessions", "inspect", "--latest", "--session", "somewhere.json"})
+	if err := command.Execute(); err == nil || !strings.Contains(err.Error(), "cannot be combined") {
+		t.Fatalf("error = %v", err)
+	}
+}
+
 func TestSessionsFailedCommandListsFailures(t *testing.T) {
 	workspace := t.TempDir()
 	t.Chdir(workspace)

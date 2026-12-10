@@ -1,0 +1,53 @@
+version: 1
+# Visibility, radio range, patrol hazards, and timed coordination challenge.
+backendConfig: induction.yaml
+challenge: night-watch
+percentCommunicationChance: 0.35
+server: {host: 0.0.0.0, port: 8090, noOpen: true}
+models:
+  - {agentId: a, decisionEndpoint: http://127.0.0.1:9997, decisionModel: Clef-Flash-Q4_K_M, decisionUIName: Peter, communicationEndpoint: http://127.0.0.1:9997, communicationModel: Granite-4.1-4B-Q4_K_M, communicationUIName: P}
+  - {agentId: b, decisionEndpoint: http://127.0.0.1:9997, decisionModel: Clef-Flash-Q4_K_M, decisionUIName: Jane, communicationEndpoint: http://127.0.0.1:9997, communicationModel: Granite-4.1-4B-Q4_K_M, communicationUIName: J}
+inference: {timeoutMs: 180000, communicationMaxTokens: 96, communicationTemperature: 0.2}
+challenges:
+  - id: night-watch
+    name: Night Watch
+    description: Peter and Jane must cross a dark research maze while radio range and visibility are limited. A roaming security drone patrols the center lane and sends agents back to their start if it catches them. They must coordinate locally, use the safe timing windows, and reach the exit before the emergency beacon expires.
+    world: {columns: 15, rows: 10, cellSize: 52, background: '#0b1120', gridColor: '#334155'}
+    visibilityRadius: 4
+    communicationRange: 5
+    mechanics: {limitedVisibility: true, radioRange: true, movingPatrols: true, fragileCargo: true}
+    agents:
+      - id: a
+        name: Peter
+        personality: 'You are Peter, a calm night-watch scout. Share only what you can actually see, give short radio updates, and explain timing decisions when the patrol passes.'
+        decisionModel: Clef-Flash-Q4_K_M
+        communicationModel: Granite-4.1-4B-Q4_K_M
+        color: '#60a5fa'
+        position: {x: 1, y: 1}
+        systemPrompt: 'You are Peter (P) in Night Watch. Visibility reaches only nearby cells and radio communication works only within five cells. A security drone patrols the center lane; avoid it and coordinate timing with Jane. Reach the exit before the emergency beacon expires. Do not claim knowledge of distant objects or messages.'
+      - id: b
+        name: Jane
+        personality: 'You are Jane, a patient signal analyst. Treat silence as distance rather than disagreement, report patrol sightings precisely, and reconnect with Peter before making risky moves.'
+        decisionModel: Clef-Flash-Q4_K_M
+        communicationModel: Granite-4.1-4B-Q4_K_M
+        color: '#fbbf24'
+        position: {x: 13, y: 8}
+        systemPrompt: 'You are Jane (J) in Night Watch. You can see only nearby cells and can radio Peter only within five cells. Track the moving security drone, wait for safe openings, and reach the exit before the emergency beacon expires. If Peter is out of range, continue from your local evidence rather than inventing a reply.'
+    objects:
+      - {id: beacon, type: package, x: 2, y: 1, label: Emergency beacon, receiver: a, params: {carrier: a, expiresTurns: 70, fragile: true, locksReceiver: false}}
+      - {id: beacon-drop, type: delivery-zone, x: 3, y: 1, label: Beacon drop}
+      - {id: patrol-drone, type: hazard, x: 7, y: 4, label: Security drone, params: {direction: right, period: 1}}
+      - {id: north-wall, type: wall, x: 4, y: 0, width: 1, height: 7, label: North wall}
+      - {id: south-wall, type: wall, x: 10, y: 3, width: 1, height: 7, label: South wall}
+      - {id: center-wall, type: wall, x: 7, y: 0, width: 1, height: 3, label: Center wall}
+      - {id: exit, type: goal-zone, x: 12, y: 1, width: 2, height: 2, label: Night exit}
+    actions: [up, down, left, right, wait]
+    simulation: {maxTurns: 140, turnOrder: round-robin, turnDelayMs: 0, invalidAction: consume-turn, agentsBlockMovement: true}
+    inference: {communicationMaxTokens: 96, communicationTemperature: 0.2, timeoutMs: 180000, historyTurns: 4}
+    observation: {screenshot: true, includeCoordinates: true, includeObjects: true, includeHistory: true}
+    communication: {enabled: true, maxMessageLength: 160, historyLimit: 6, bubbleDurationMs: 2200}
+    events: []
+    objectives:
+      success: {all: [{object: beacon, state: delivered}, {agent: a, inside: exit}, {agent: b, inside: exit}]}
+      failure: {metric: turns, operator: gte, value: 140}
+    scoring: {initial: 1750, perTurn: -4, perCollision: -25, perInvalidAction: -20, perMessage: -1, onSuccess: 1000}

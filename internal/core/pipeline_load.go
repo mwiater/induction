@@ -2,6 +2,7 @@
 package induction
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"math"
@@ -9,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/mwiater/induction/internal/configsource"
 	"gopkg.in/yaml.v3"
 )
 
@@ -19,9 +21,68 @@ func LoadPipeline(path string) (*Pipeline, error) {
 	if path == "" {
 		return nil, fmt.Errorf("pipeline path is required")
 	}
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return nil, fmt.Errorf("read pipeline %q: %w", path, err)
+	var resolver *configsource.Resolver
+	if strings.Contains(path, "://") {
+		cfg, err := LoadConfig()
+		if err != nil {
+			return nil, err
+		}
+		resolver = configsource.NewResolver(cfg.PostgresSource())
+		defer resolver.Close()
+	}
+	return loadPipeline(path, resolver)
+}
+
+// LoadPipelineWithConfig loads a pipeline using an already loaded global config.
+// It is used by callers that support a non-default induction.yaml path.
+func LoadPipelineWithConfig(path string, cfg *Config) (*Pipeline, error) {
+	path = strings.TrimSpace(path)
+	if path == "" {
+		return nil, fmt.Errorf("pipeline path is required")
+	}
+	var resolver *configsource.Resolver
+	if strings.Contains(path, "://") {
+		if cfg == nil {
+			return nil, fmt.Errorf("pipeline source configuration is required")
+		}
+		resolver = configsource.NewResolver(cfg.PostgresSource())
+		defer resolver.Close()
+	}
+	return loadPipeline(path, resolver)
+}
+
+func loadPipeline(path string, resolver *configsource.Resolver) (*Pipeline, error) {
+	var data []byte
+	base := filepath.Dir(path)
+	var source configsource.Result
+	if resolver != nil {
+		result, err := resolver.Fetch(context.Background(), path)
+		if err != nil {
+			return nil, err
+		}
+		source = result
+		data = result.Data
+		base = result.ResourceBaseDir
+		if base == "" {
+			base = ""
+		}
+	} else {
+		var err error
+		data, err = os.ReadFile(path)
+		if err != nil {
+			return nil, fmt.Errorf("read pipeline %q: %w", path, err)
+		}
+		if ref, err := configsource.Resolve(path); err == nil {
+			source = configsource.NewResult(ref, data)
+			source.ResourceBaseDir = base
+		}
+	}
+	return parsePipeline(path, data, base, &source)
+}
+
+func parsePipeline(path string, data []byte, base string, source *configsource.Result) (*Pipeline, error) {
+	if base == "" && !strings.Contains(path, "://") {
+		base = filepath.Dir(path)
 	}
 	var result Pipeline
 	decoder := yaml.NewDecoder(strings.NewReader(string(data)))
@@ -29,7 +90,11 @@ func LoadPipeline(path string) (*Pipeline, error) {
 	if err := decoder.Decode(&result); err != nil {
 		return nil, fmt.Errorf("decode pipeline %q: %w", path, err)
 	}
-	base := filepath.Dir(path)
+	if source != nil && source.Kind == configsource.KindPostgres && base == "" {
+		if err := requirePostgresResourceBase(result); err != nil {
+			return nil, fmt.Errorf("validate pipeline %q: %w", path, err)
+		}
+	}
 	resolveInputSetPaths(result.Inputs, base)
 	if result.Batch != nil {
 		for i := range result.Batch.Items {
@@ -51,10 +116,38 @@ func LoadPipeline(path string) (*Pipeline, error) {
 		}
 	}
 	result.FilePath = path
+	if source != nil && source.Kind != "" {
+		result.ConfigurationSource = &PipelineConfigurationSource{Type: string(source.Kind), Reference: source.Reference, CanonicalReference: source.CanonicalReference, RecordID: source.RecordID, Name: source.Name, Version: source.Version, UpdatedAt: source.UpdatedAt, SHA256: source.SHA256, ResourceBaseDir: source.ResourceBaseDir, YAMLSnapshot: string(source.Data)}
+	}
 	if err := result.Validate(); err != nil {
 		return nil, fmt.Errorf("validate pipeline %q: %w", path, err)
 	}
 	return &result, nil
+}
+
+func requirePostgresResourceBase(pipeline Pipeline) error {
+	check := func(value string) bool { return value != "" && !filepath.IsAbs(value) && !IsRemoteSource(value) }
+	if pipeline.Inputs != nil {
+		for _, values := range [][]string{pipeline.Inputs.Files, pipeline.Inputs.Images, pipeline.Inputs.Documents} {
+			for _, value := range values {
+				if check(value) {
+					return fmt.Errorf("relative resource %q requires configSources.postgres.resourceBaseDir", value)
+				}
+			}
+		}
+	}
+	for _, step := range pipeline.Steps {
+		if check(step.Image) {
+			return fmt.Errorf("relative resource %q requires configSources.postgres.resourceBaseDir", step.Image)
+		}
+		if check(step.Document) {
+			return fmt.Errorf("relative resource %q requires configSources.postgres.resourceBaseDir", step.Document)
+		}
+		if step.Retry != nil && step.Retry.Validate != nil && check(step.Retry.Validate.SchemaFile) {
+			return fmt.Errorf("relative resource %q requires configSources.postgres.resourceBaseDir", step.Retry.Validate.SchemaFile)
+		}
+	}
+	return nil
 }
 
 // Validate is an exported operation provided by this package.

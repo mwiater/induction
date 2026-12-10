@@ -348,7 +348,7 @@ func TestApplianceEndToEndSubprocess(t *testing.T) {
 		server.Start()
 		defer server.Close()
 		assets := testAssets(t)
-		assets.Config = []byte(strings.Replace(string(assets.Config), "http://192.168.0.239:9998", server.URL, 1))
+		assets.Config = []byte(strings.Replace(string(assets.Config), "http://127.0.0.1:9998", server.URL, 1))
 		code := Run(nil, assets)
 		os.Exit(code)
 	}

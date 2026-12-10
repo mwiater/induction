@@ -34,6 +34,10 @@ func RunPipelineHeadless(ctx context.Context, pipeline *Pipeline, out io.Writer,
 	session.BatchID = client.opts.batchID
 	session.BatchItemID = client.opts.batchItemID
 	configureSessionMode(session, pipeline)
+	if client.opts.chainMetadata != nil {
+		metadata := *client.opts.chainMetadata
+		session.Chain = &metadata
+	}
 	if err := saveChatSession(session); err != nil {
 		return err
 	}
@@ -90,6 +94,9 @@ func RunPipelineHeadless(ctx context.Context, pipeline *Pipeline, out io.Writer,
 		if step.JSONSchema != nil {
 			request.JSONSchema = step.JSONSchema
 		}
+		if request.ResponseFormat != nil || request.JSONSchema != nil || strings.TrimSpace(request.Grammar) != "" {
+			disablePipelineToolsForStructuredOutput(&request)
+		}
 		if step.Parameters != nil {
 			request.Temperature = step.Parameters.Temperature
 			request.TopP = step.Parameters.TopP
@@ -107,6 +114,9 @@ func RunPipelineHeadless(ctx context.Context, pipeline *Pipeline, out io.Writer,
 			if err != nil {
 				return fmt.Errorf("pipeline step %q: prepare inputs: %w", step.Name, err)
 			}
+		}
+		if index == 0 && client.opts.initialUserSuffix != "" {
+			content = appendPipelineHandoff(content, client.opts.initialUserSuffix)
 		}
 		request.Messages = append(request.Messages, Message{Role: "user", Content: content})
 		turnCtx, cancel := context.WithTimeout(ctx, time.Duration(cfg.Timeout))

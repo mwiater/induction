@@ -119,7 +119,12 @@ func runInference(ctx context.Context, f inferenceFlags, in io.Reader, out io.Wr
 		if f.model != "" || f.systemPrompt != "" || f.responseFormat != "" || f.jsonSchema != "" || f.image != "" || f.document != "" || f.documents != "" || f.usemcp || f.autosubmit || f.autoexit || f.parameterOverrides {
 			return errors.New("--pipeline cannot be combined with these direct inference flags")
 		}
-		p, err := induction.LoadPipeline(f.pipeline)
+		configPath := f.config
+		cfg, err := induction.LoadConfig(configPath)
+		if err != nil {
+			return err
+		}
+		p, err := induction.LoadPipelineWithConfig(f.pipeline, cfg)
 		if err != nil {
 			return err
 		}
@@ -131,16 +136,17 @@ func runInference(ctx context.Context, f inferenceFlags, in io.Reader, out io.Wr
 		if prompt == "" {
 			return errors.New("pipeline requires a top-level prompt, --userPrompt, or a first-step userPrompt")
 		}
-		configPath := f.config
 		if strings.TrimSpace(p.Config) != "" {
 			configPath = p.Config
 		}
 		options := []induction.ClientOption{induction.WithConfigPath(configPath), induction.WithPipeline(p), induction.WithAutoExitAfterInitialChat(true), induction.WithInitialChatPrompt(prompt, true)}
 		pipelineReq := &induction.ChatRequest{Model: p.Steps[0].Model}
 		applyParameters(pipelineReq, f)
-		cfg, err := induction.LoadConfig(configPath)
-		if err != nil {
-			return err
+		if configPath != f.config {
+			cfg, err = induction.LoadConfig(configPath)
+			if err != nil {
+				return err
+			}
 		}
 		if p.Batch != nil {
 			batch, runErr := induction.RunBatch(ctx, p, ".batches", func(runCtx context.Context, pipeline *induction.Pipeline, input induction.InputSet, item *induction.BatchItem) error {

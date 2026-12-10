@@ -248,6 +248,13 @@ func TestModelRowFromMap_PopulatesRuntimeArgsAndDefaults(t *testing.T) {
 	}
 }
 
+func TestModelRowFromMap_TopLevelValueLoaded(t *testing.T) {
+	row := modelRowFromMap(map[string]interface{}{"id": "loaded-model", "value": "loaded"})
+	if !row.Loaded {
+		t.Fatal("top-level value=loaded should identify a loaded model")
+	}
+}
+
 // TestDecodeModelRows_ReadError covers the reader failure branch.
 func TestDecodeModelRows_ReadError(t *testing.T) {
 	_, err := decodeModelRows(errReader{})

@@ -251,6 +251,7 @@ func (m *Model) filesCmd(repository string) tea.Cmd {
 // startProgressDownload performs the internal operation described by its signature.
 func (m *Model) startProgressDownload(shards []ModelFile) tea.Cmd {
 	ctx := m.operationContext()
+	shards = prioritizeShard(m.selectedFile, shards)
 	events := make(chan tea.Msg, 32)
 	m.transfer = events
 	request := DownloadRequest{Repository: m.selectedRepository.ID, File: m.selectedFile.Path, Revision: m.revision, ModelsPath: m.options.ModelsPath, Size: m.selectedFile.Size, ETag: m.selectedFile.ETag, LFSOID: m.selectedFile.LFSOID, Overwrite: m.overwrite, Token: m.options.HuggingFaceToken}
@@ -274,6 +275,28 @@ func (m *Model) startProgressDownload(shards []ModelFile) tea.Cmd {
 		close(events)
 	}()
 	return waitTransfer(events)
+}
+
+func prioritizeShard(selected ModelFile, shards []ModelFile) []ModelFile {
+	if len(shards) < 2 || selected.Path == "" || shards[0].Path == selected.Path {
+		return shards
+	}
+	ordered := make([]ModelFile, 0, len(shards))
+	for _, shard := range shards {
+		if shard.Path == selected.Path {
+			ordered = append(ordered, shard)
+			break
+		}
+	}
+	if len(ordered) == 0 {
+		return shards
+	}
+	for _, shard := range shards {
+		if shard.Path != selected.Path {
+			ordered = append(ordered, shard)
+		}
+	}
+	return ordered
 }
 
 // waitTransfer performs the internal operation described by its signature.
@@ -520,6 +543,10 @@ func (m Model) View() string {
 		url, _ := DownloadURL(m.selectedRepository.ID, m.revision, m.selectedFile.Path)
 		return fmt.Sprintf("%s exact artifact?\n\nRepository: %s\nRevision: %s\nFile: %s\nSize: %s\nURL: %s\nDestination: %s\nManifest: %s\n%s\ny confirm • n cancel\n", action, m.selectedRepository.ID, m.revision, m.selectedFile.Path, formatBytes(m.selectedFile.Size), url, m.destination.Artifact, m.destination.Manifest, warning)
 	case ScreenDownloading:
+		file := m.transferProgress.File
+		if file == "" {
+			file = m.selectedFile.Path
+		}
 		phase := string(m.transferProgress.Phase)
 		if phase == "" {
 			phase = "preparing"
@@ -529,9 +556,9 @@ func (m Model) View() string {
 			if percent > 1 {
 				percent = 1
 			}
-			return fmt.Sprintf("%s %s\n\n%s\n%s / %s  %.1f%%\nRate: %s/s  ETA: %s\n\nctrl+c cancel\n", strings.ToUpper(phase[:1])+phase[1:], m.selectedFile.Path, m.Progress.ViewAs(percent), formatBytes(m.transferProgress.CompletedBytes), formatBytes(m.transferProgress.TotalBytes), percent*100, formatRate(m.progressRate), formatETA(m.transferProgress.TotalBytes-m.transferProgress.CompletedBytes, m.progressRate))
+			return fmt.Sprintf("%s %s\n\n%s\n%s / %s  %.1f%%\nRate: %s/s  ETA: %s\n\nctrl+c cancel\n", strings.ToUpper(phase[:1])+phase[1:], file, m.Progress.ViewAs(percent), formatBytes(m.transferProgress.CompletedBytes), formatBytes(m.transferProgress.TotalBytes), percent*100, formatRate(m.progressRate), formatETA(m.transferProgress.TotalBytes-m.transferProgress.CompletedBytes, m.progressRate))
 		}
-		return fmt.Sprintf("%s %s %s…\n\nTransferred: %s\nctrl+c cancel\n", m.Spinner.View(), strings.ToUpper(phase[:1])+phase[1:], m.selectedFile.Path, formatBytes(m.transferProgress.CompletedBytes))
+		return fmt.Sprintf("%s %s %s…\n\nTransferred: %s\nctrl+c cancel\n", m.Spinner.View(), strings.ToUpper(phase[:1])+phase[1:], file, formatBytes(m.transferProgress.CompletedBytes))
 	case ScreenComplete:
 		return fmt.Sprintf("Installed and verified.\n\nArtifact: %s\nManifest: %s\nSHA-256: %s\n\nenter/q quit • esc files\n", m.destination.Artifact, m.manifestPath, m.manifest.SHA256)
 	case ScreenError:

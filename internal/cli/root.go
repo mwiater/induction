@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"text/tabwriter"
@@ -62,6 +63,7 @@ func NewRootCommand() *cobra.Command {
 	addInferenceFlags(root, &inference)
 	models := newModelManagerCommand(&configPath)
 	root.AddCommand(models)
+	root.AddCommand(newHFDatasetCommand(&configPath))
 	root.AddCommand(newListCommand(root))
 	root.AddCommand(newRuntimeCommand(&configPath))
 	server, modelInspect := newInspectCommands(&configPath)
@@ -69,7 +71,10 @@ func NewRootCommand() *cobra.Command {
 	root.AddCommand(newDashboardCommand())
 	root.AddCommand(newUICommand())
 	root.AddCommand(newPipelineCommand(&configPath))
+	root.AddCommand(newChainCommand())
 	root.AddCommand(newRunCommand(&configPath))
+	root.AddCommand(newPostgresqlCommand(&configPath))
+	root.AddCommand(newChallengesCommand())
 	root.AddCommand(newPDFCommand())
 	sessions := newSessionsCommand()
 	root.AddCommand(sessions)
@@ -313,6 +318,7 @@ func newSessionsCommand() *cobra.Command {
 	sessions := &cobra.Command{Use: "sessions", Short: "manage persisted inference sessions"}
 	sessions.AddCommand(newCleanSessionsCommand())
 	sessions.AddCommand(newFailedSessionsCommand())
+	sessions.AddCommand(newSummarizeSessionsCommand())
 	sessions.AddCommand(newPurgeSessionsCommand())
 	sessions.AddCommand(newInspectSessionCommand())
 	return sessions
@@ -385,15 +391,27 @@ func newInspectCommands(configPath *string) (*cobra.Command, *cobra.Command) {
 // newInspectSessionCommand performs the internal operation described by its signature.
 func newInspectSessionCommand() *cobra.Command {
 	var sessionPath string
+	var latest bool
 	session := &cobra.Command{
 		Use:   "inspect",
 		Short: "replay a persisted chat session as an instant transcript",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			if strings.TrimSpace(sessionPath) == "" {
+			if latest && strings.TrimSpace(sessionPath) != "" {
+				return fmt.Errorf("--latest cannot be combined with --session")
+			}
+			selectedPath := sessionPath
+			if latest {
+				var err error
+				selectedPath, err = latestPersistedSessionPath(induction.DefaultDashboardSessionsDirectory)
+				if err != nil {
+					return err
+				}
+			}
+			if strings.TrimSpace(selectedPath) == "" {
 				return fmt.Errorf("--session is required")
 			}
-			chatSession, err := induction.LoadChatSession(sessionPath)
+			chatSession, err := induction.LoadChatSession(selectedPath)
 			if err != nil {
 				return err
 			}
@@ -401,7 +419,46 @@ func newInspectSessionCommand() *cobra.Command {
 		},
 	}
 	session.Flags().StringVar(&sessionPath, "session", "", "path to the persisted session file")
+	session.Flags().BoolVar(&latest, "latest", false, "inspect the most recently updated persisted session")
 	return session
+}
+
+func latestPersistedSessionPath(directory string) (string, error) {
+	entries, err := os.ReadDir(directory)
+	if os.IsNotExist(err) {
+		return "", fmt.Errorf("no persisted sessions found in %s", directory)
+	}
+	if err != nil {
+		return "", fmt.Errorf("list persisted sessions: %w", err)
+	}
+	var latestPath string
+	var latestTime time.Time
+	for _, entry := range entries {
+		if entry.IsDir() || strings.ToLower(filepath.Ext(entry.Name())) != ".json" {
+			continue
+		}
+		path := filepath.Join(directory, entry.Name())
+		chatSession, loadErr := induction.LoadChatSession(path)
+		if loadErr != nil {
+			continue
+		}
+		candidateTime := chatSession.UpdatedAt
+		if candidateTime.IsZero() {
+			candidateTime = chatSession.CreatedAt
+		}
+		if candidateTime.IsZero() {
+			if info, statErr := entry.Info(); statErr == nil {
+				candidateTime = info.ModTime()
+			}
+		}
+		if latestPath == "" || candidateTime.After(latestTime) || candidateTime.Equal(latestTime) && path > latestPath {
+			latestPath, latestTime = path, candidateTime
+		}
+	}
+	if latestPath == "" {
+		return "", fmt.Errorf("no valid persisted sessions found in %s", directory)
+	}
+	return latestPath, nil
 }
 
 // renderServerInspection performs the internal operation described by its signature.
@@ -594,7 +651,9 @@ func newModelManagerCommand(configPath *string) *cobra.Command {
 	cmd.AddCommand(newUpdateCommand(configPath, func() (string, int, []string) { return modelsPath, searchResults, providers }))
 	cmd.AddCommand(newMMProjCommand(configPath, func() (string, int, []string) { return modelsPath, searchResults, providers }))
 	cmd.AddCommand(newModelsRefreshCommand(configPath))
+	cmd.AddCommand(newModelsEvalsCommand(configPath))
 	cmd.AddCommand(newModelsRedistributeCommand(configPath))
+	cmd.AddCommand(newHFModelCommands(configPath)...)
 	return cmd
 }
 

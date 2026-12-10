@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+
+	"github.com/mwiater/induction/internal/evals"
 )
 
 // WriteDashboardMetrics atomically writes an indented dashboard artifact.
@@ -137,6 +139,21 @@ func GenerateDashboardMetrics(options DashboardGenerateOptions) (*DashboardMetri
 	metrics.SIA, err = loadDashboardSIAMetricsWithIgnore(DefaultDashboardSIAMetricsPath, ignoredModels)
 	if err != nil {
 		return nil, err
+	}
+	path := options.EvalsPath
+	if path == "" {
+		path = "data/evals/model_evals.json"
+	}
+	metrics.PublishedEvalsPath = path
+	registry, readErr := evals.Load(path)
+	if readErr == nil {
+		metrics.PublishedEvals, err = evals.DashboardProjection(registry)
+		if err != nil {
+			return nil, fmt.Errorf("encode published evaluation projection: %w", err)
+		}
+		metrics.PublishedEvalsFound = true
+	} else if !errors.Is(readErr, os.ErrNotExist) {
+		return nil, fmt.Errorf("read published evaluation registry %s: %w (run induction models evals)", path, readErr)
 	}
 	if err := WriteDashboardMetrics(DefaultDashboardMetricsPath, metrics); err != nil {
 		return nil, err

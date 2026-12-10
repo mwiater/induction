@@ -1,4 +1,4 @@
-server: http://192.168.0.239:9998
+server: http://127.0.0.1:9998
 timeout: 20m
 pollInterval: 2s
 loadWaitInterval: 1s

@@ -26,11 +26,11 @@ golangci-lint version
 Example output:
 
 ```text
-/home/matt/go
+$HOME/go
 
-/home/matt/go/bin/golangci-lint
-/home/matt/go/bin/deadcode
-/home/matt/go/bin/gorename
+$HOME/go/bin/golangci-lint
+$HOME/go/bin/deadcode
+$HOME/go/bin/gorename
 golangci-lint has version v1.64.8 built with go1.26.5
 ```
 

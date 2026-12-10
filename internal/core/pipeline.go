@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strconv"
+	"time"
 )
 
 // Pipeline describes an ordered sequence of chat turns.
@@ -25,6 +26,22 @@ type Pipeline struct {
 	// FilePath is the source file used to load this pipeline. It is kept out
 	// of the YAML representation and is used by the console UI for status.
 	FilePath string `yaml:"-"`
+	// ConfigurationSource records the immutable source snapshot used to load the pipeline.
+	ConfigurationSource *PipelineConfigurationSource `yaml:"-" json:"configurationSource,omitempty"`
+}
+
+// PipelineConfigurationSource records source provenance and the exact YAML snapshot.
+type PipelineConfigurationSource struct {
+	Type               string     `json:"type"`
+	Reference          string     `json:"reference"`
+	CanonicalReference string     `json:"canonicalReference"`
+	RecordID           string     `json:"recordId,omitempty"`
+	Name               string     `json:"name,omitempty"`
+	Version            int        `json:"version,omitempty"`
+	UpdatedAt          *time.Time `json:"updatedAt,omitempty"`
+	SHA256             string     `json:"sha256"`
+	ResourceBaseDir    string     `json:"resourceBaseDir,omitempty"`
+	YAMLSnapshot       string     `json:"yamlSnapshot"`
 }
 
 // InputSet is the complete set of external inputs for one pipeline run.

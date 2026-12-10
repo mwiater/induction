@@ -53,11 +53,14 @@ type ChatSession struct {
 	// BatchID stores the value represented by this member.
 	BatchID string `json:"batch_id,omitempty"`
 	// BatchItemID stores the value represented by this member.
-	BatchItemID string `json:"batch_item_id,omitempty"`
+	BatchItemID string                `json:"batch_item_id,omitempty"`
+	Chain       *ChainSessionMetadata `json:"chain,omitempty"`
 	// Messages stores the value represented by this member.
 	Messages []Message `json:"messages"`
 	// Snapshots stores the value represented by this member.
 	Snapshots []*ModelSnapshot `json:"snapshots"`
+	// ConfigurationSource stores the pipeline source snapshot used for this session.
+	ConfigurationSource *PipelineConfigurationSource `json:"configurationSource,omitempty"`
 	// imageFilename stores the value represented by this member.
 	imageFilename string
 	// documentFilename stores the value represented by this member.
@@ -150,6 +153,7 @@ func configureSessionMode(session *ChatSession, pipeline *Pipeline) {
 	if pipeline != nil {
 		session.Type = sessionTypePipeline
 		session.Title = pipeline.Name
+		session.ConfigurationSource = pipeline.ConfigurationSource
 	}
 }
 

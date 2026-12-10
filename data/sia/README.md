@@ -31,7 +31,7 @@ Example:
 
 ```bash
 go run ./internal/sia/eval.go \
-  --url http://192.168.0.239:9998 \
+  --url http://127.0.0.1:9998 \
   --questions data/sia/shuffle_questions_320.jsonl \
   --model LFM-2.5-24B-A2B-UD-Q6_K_XL \
   --nprobs 100 \
@@ -44,7 +44,7 @@ Use `--models-all` to load IDs from `data/.local/v1_models.json` (override the c
 
 ```bash
 go run ./internal/sia/eval.go \
-  --url http://192.168.0.239:9998 \
+  --url http://127.0.0.1:9998 \
   --questions data/sia/shuffle_questions_320.jsonl \
   --models-all \
   --nprobs 100 \

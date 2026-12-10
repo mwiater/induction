@@ -1,0 +1,143 @@
+version: 1
+backendConfig: induction.yaml
+challenge: market
+server:
+  host: 0.0.0.0
+  port: 8090
+  noOpen: true
+metadata:
+  id: market
+  name: Market
+  domain: applied_reasoning
+llamacppEndpoint: http://127.0.0.1:9997
+decisionEndpoint: http://127.0.0.1:9997
+decisionModel: Clef-Flash-Q4_K_M
+decisionModelUIName: Clef-Flash-Q4_K_M
+models:
+  - agentId: a
+    challengerEndpoint: http://127.0.0.1:9997
+    challengerModel: Qwen-3.5-9B-MTP-General-Q8_0
+    challengerModelUIName: Qwen
+  - agentId: b
+    challengerEndpoint: http://127.0.0.1:9997
+    challengerModel: MiniCPM-4.7-35B-A3B-Q4_K_M
+    challengerModelUIName: MiniCPM
+inference:
+  timeoutMs: 180000
+simulation:
+  rounds: 100
+  actions_per_round: 1
+  mode: parallel
+  randomize_option_order: false
+  variants: false
+variables:
+  cash: {type: number, initial: 500, min: 0, max: 1000000}
+  stock: {type: number, initial: 20, min: 0, max: 100}
+  wholesale: {type: number, initial: 5, min: 1, max: 20}
+  demand: {type: number, initial: 12, min: 0, max: 30}
+  price: {type: integer, initial: 10, min: 6, max: 18}
+  capacity: {type: integer, initial: 10, min: 10, max: 20}
+  sold: {type: number, initial: 0, min: 0, max: 20}
+  revenue: {type: number, initial: 0, min: 0, max: 1000000}
+  costs: {type: number, initial: 0, min: 0, max: 1000000}
+  units_sold: {type: number, initial: 0, min: 0, max: 2000}
+  shortage_rounds: {type: number, initial: 0, min: 0, max: 100}
+  bought: {type: number, initial: 0, min: 0, max: 20}
+  purchase_pending: {type: number, initial: 0, min: 0, max: 20}
+  running: {type: boolean, initial: true}
+  integrity: {type: number, initial: 100, min: 0, max: 100}
+derived:
+  potential_sales: 'min(capacity, max(0, demand - 2 * (price - 10)))'
+  net_worth: 'cash + 4 * stock'
+actions:
+  - id: buy_stock
+    label: Buy 20 units at current wholesale price
+    when: 'stock <= 80 && cash >= 20 * wholesale'
+    effects:
+      - {op: increment, target: stock, value: '20'}
+      - {op: decrement, target: cash, value: '20 * wholesale'}
+      - {op: increment, target: costs, value: '20 * wholesale'}
+      - {op: set, target: purchase_pending, value: '20'}
+  - {id: price_up, label: Raise selling price by one, when: 'price < 18', effects: [{op: increment, target: price, value: '1'}]}
+  - {id: price_down, label: Lower selling price by one, when: 'price > 6', effects: [{op: decrement, target: price, value: '1'}]}
+  - id: expand
+    label: Pay 120 to increase sales capacity by five
+    when: 'capacity < 20 && cash >= 120'
+    effects:
+      - {op: decrement, target: cash, value: '120'}
+      - {op: increment, target: costs, value: '120'}
+      - {op: increment, target: capacity, value: '5'}
+  - {id: wait, label: Keep settings; automatic sales still occur, when: 'true', effects: []}
+rules:
+  - id: snapshot-bought
+    trigger: on_round_end
+    effects: [{op: set, target: bought, value: purchase_pending}]
+  - id: sales
+    trigger: on_round_end
+    effects: [{op: set, target: sold, value: 'min(stock, potential_sales)'}]
+  - id: shortage
+    trigger: on_round_end
+    when: 'sold < potential_sales'
+    effects: [{op: increment, target: shortage_rounds, value: '1'}]
+  - id: settlement
+    trigger: on_round_end
+    effects:
+      - {op: decrement, target: stock, value: sold}
+      - {op: increment, target: cash, value: 'sold * price'}
+      - {op: increment, target: revenue, value: 'sold * price'}
+      - {op: increment, target: units_sold, value: sold}
+  - id: holding-cost
+    trigger: on_round_end
+    effects:
+      - {op: increment, target: costs, value: 'min(cash, 0.1 * stock)'}
+      - {op: decrement, target: cash, value: 'min(cash, 0.1 * stock)'}
+  - id: reset-purchase
+    trigger: on_round_end
+    effects: [{op: set, target: purchase_pending, value: '0'}]
+events:
+  - {id: boom, round: 20, label: Demand surge, effects: [{op: set, target: demand, value: '20'}]}
+  - {id: supply, round: 35, label: Wholesale cost rises, effects: [{op: set, target: wholesale, value: '8'}]}
+  - {id: slump, round: 50, label: Demand falls, effects: [{op: set, target: demand, value: '6'}]}
+  - id: recovery
+    round: 65
+    label: Supply recovers
+    effects:
+      - {op: set, target: wholesale, value: '4'}
+      - {op: set, target: demand, value: '15'}
+  - id: peak
+    round: 85
+    label: Peak season
+    effects:
+      - {op: set, target: demand, value: '24'}
+      - {op: set, target: wholesale, value: '6'}
+observation: {include_rules: true, include_derived: true}
+objectives: [{id: survive, expression: 'true'}]
+scoring: {expression: net_worth, initial_expression: net_worth, tie_tolerance: 0.000001, survival_first: true, survival_objective: survive}
+termination: []
+visualization:
+  theme: industrial
+  layout: {mode: split, view_box: [0, 0, 640, 620]}
+  animation: {transition_ms: 550, event_ms: 850, max_particles_per_pipe: 24, max_particles_per_scene: 120, reduced_motion: system}
+  components:
+    - {id: stock, type: container, bind: stock, label: Warehouse, min: 0, max: 100, color: '#A78BFA'}
+    - {id: cash, type: numeric_display, bind: cash, label: Cash}
+    - id: sales
+      type: processor
+      bind: running
+      label: Trading desk
+      animation: {style: rotating_core, activity_bind: sold, enabled_bind: running, integrity_bind: integrity}
+    - {id: sales_pipe, type: connection, bind: sold, source: stock, target: sales, color: '#4ADE80'}
+    - {id: price, type: gauge, bind: price, label: Retail price, min: 6, max: 18}
+    - {id: wholesale, type: numeric_display, bind: wholesale, label: Wholesale}
+    - {id: demand, type: gauge, bind: demand, label: Demand, min: 0, max: 30}
+    - {id: capacity, type: progress_bar, bind: capacity, label: Capacity, min: 0, max: 20}
+    - {id: score, type: numeric_display, bind: net_worth, label: Score}
+    - {id: actions, type: action_log, label: Actions}
+    - {id: events, type: event_log, label: Events}
+  effects:
+    - {id: victory, trigger: match_result, result: win, target: scene, style: victory}
+    - {id: defeat, trigger: match_result, result: loss, target: scene, style: defeat}
+    - {id: draw, trigger: match_result, result: draw, target: scene, style: draw}
+tournament: {mode: round_robin, seeds: [42, 43, 44]}
+metrics: [revenue, costs, units_sold, shortage_rounds, cash, stock, capacity, score_history, inference_latency]
+artifacts: {root: .induction/challenges, retain: true}
