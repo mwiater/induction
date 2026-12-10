@@ -12,14 +12,6 @@ commands accept the global `--config` flag. Model-manager commands require the
 | `induction [PROMPT]` | Run inference and manage Induction. With no flags, opens the model selector and waits for chat input; with one positional prompt and no flags, submits it after selection; with inference flags, starts the existing flag-based workflow. |  |
 | `induction dashboard` | Manage generated dashboard artifacts. |  |
 | `induction dashboard generate` | Generate dashboard metrics from persisted sessions. |  |
-| `induction challenges` | Validate YAML-defined challenges. |  |
-| `induction challenges validate` | Validate a challenge configuration. |  |
-| `induction run sia` | Run the optional beta/work-in-progress SIA evaluation and write `data/dashboard/sia.json`. | Beta; no `--beta` |
-| `induction run` | Run experimental workflows. |  |
-| `induction run challenges` | Run a YAML-defined browser challenge server. |  |
-| `induction run challenges fleet` | Run all configured challenger models across common seeds. |  |
-| `induction run challenges replay` | Inspect a recorded challenge replay. |  |
-| `induction run playground` | Run a browser cooperative challenge. |  |
 | `induction help` | Show help about any command. |  |
 | `induction list` | List available command groups. |  |
 | `induction list applicationTools` | List application tool names and descriptions. |  |
@@ -76,11 +68,6 @@ commands accept the global `--config` flag. Model-manager commands require the
 | `induction sessions failed` | List failed persisted sessions and their errors. |  |
 | `induction sessions purge` | Remove all persisted inference data from sessions, pipeline artifacts, and batches. |  |
 | `induction sessions inspect` | Replay a persisted chat session as an instant transcript. Use `--latest` to automatically select the most recently updated valid session. |  |
-| `induction chain DEFINITION` | Run a validated pipeline chain. |  |
-| `induction chain --validate DEFINITION` | Validate a chain and resolve all referenced pipelines without inference. |  |
-| `induction chain --resume ID` | Resume the next incomplete stage of a chain. |  |
-| `induction chain --inspect ID` | Inspect a persisted chain manifest. |  |
-| `induction chain --list` | List chain executions, newest first. |  |
 | `induction ui` | Preview console UI options. |  |
 | `induction ui theme` | Preview console UI theme colors and styles. |  |
 
@@ -95,23 +82,6 @@ configuration.
 | Flag | Default | Description |
 | --- | --- | --- |
 | `--config FILE` | `induction.yaml` | Configuration file. |
-
-### Pipeline chains (`induction chain`)
-
-| Form | Description |
-| --- | --- |
-| `induction chain DEFINITION` | Execute stages sequentially. |
-| `induction chain DEFINITION --non-interactive` | Execute with plain progress on stderr and pipeline output on stdout. |
-| `induction chain --validate DEFINITION` | Strictly validate the chain and every referenced pipeline without inference, model loading, or session creation. |
-| `induction chain --resume ID` | Resume the next incomplete stage using the definition recorded in the manifest. |
-| `induction chain --inspect ID` | Print the persisted manifest without inference. |
-| `induction chain --list` | Print executions newest first with ID, name, state, progress, and update time. |
-
-Exactly one form is allowed. Chain IDs are generated safe filenames; arbitrary
-paths are rejected. Chain manifests and locks live under
-`.chain-executions/<id>/`. See [Pipeline chains](PIPELINE-CHAINS.md) for the
-YAML contract, handoff modes, security warnings, recovery rules, and
-troubleshooting.
 
 ### Direct inference (`induction`)
 
@@ -357,17 +327,6 @@ configured server or model manager additionally inherit the documented global
 | `induction pdf preview` | `--file PATH` required. | `induction pdf preview --file report.pdf` | Extracted PDF text on stdout. |
 | `induction ui theme` | No command-specific flags. | `induction ui theme` | A terminal preview of the available console theme styles. |
 
-### Challenge commands
-
-| Command | Options and flags | Example | Expected output |
-| --- | --- | --- | --- |
-| `induction challenges validate` | `--config PATH` (default `challenges/induction-challenge-reactor.yaml`). | `induction challenges validate --config challenges/induction-challenge-reactor.yaml` | `valid challenge "<id>" (<rounds> rounds, <actions> actions)`. |
-| `induction run challenges` | `--challenge-config PATH` (default `challenges/induction-challenge-reactor.yaml`); `--models ID1,ID2`; `--host ADDRESS`; `--port PORT`; `--no-open`. | `induction run challenges --no-open` | `Challenge server listening at http://<host>:<port>`. With `--no-open`, also prints a browser instruction. |
-| `induction run challenges fleet` | No command-specific flags. | `induction run challenges fleet` | `fleet run=<id> artifacts=<path>` followed by one ranking line per challenger model. |
-| `induction run challenges replay` | `--run PATH` required; path to `trials/<model-hash>/<seed>/rounds.jsonl`. | `induction run challenges replay --run trials/model/0/rounds.jsonl` | `replay=<trial-id> frames=<count>`. |
-| `induction run playground` | `--playground-config PATH` (default `playgrounds/induction-playground-01.yaml`); `--challenge ID`; `--host ADDRESS` (default `0.0.0.0`); `--port PORT` (default `8090`, `0` selects an ephemeral port); `--no-open`. | `induction run playground --challenge reactor --no-open` | `Playground listening at http://<host>:<port>` and, with `--no-open`, `Open the URL in a browser to start.` |
-| `induction run sia` | No command-specific flags. | `induction run sia` | Evaluator progress from the SIA subprocess; writes `data/dashboard/sia.json`. This command is beta/work-in-progress but does not require `--beta`. |
-
 ### Runtime and server inspection
 
 | Command | Options and flags | Example | Expected output |
@@ -394,12 +353,6 @@ configured server or model manager additionally inherit the documented global
 | --- | --- | --- | --- |
 | `induction pipeline generate` | `--model ID` required; exactly one of `--prompt TEXT` and `--prompt-file PATH`; `--output PATH` required; `--decision-model ID`; `--force`; `--validate`. | `induction pipeline generate --model MODEL --prompt 'Analyze these files' --output pipelines/generated/task.yaml --validate` | A generated pipeline written to the output path, or a validation/error report. |
 | `induction pipeline resolve TEMPLATE` | `--output PATH`; `--input-dir DIR`; `--output-dir DIR` (default `pipelines`); `--fit PATH` (default `data/.local/models/modelsFit.json`); `--objective balanced|reliability|latency|throughput`; `--dry-run`; `--json`; `--force`; `--strict`. | `induction pipeline resolve pipeline-templates/pipeline.image-text.yaml --dry-run --json` | A per-step resolution report. Without `--dry-run`, the resolved pipeline is written to `pipelines/` or `--output`. |
-| `induction chain DEFINITION` | Positional chain definition; `--non-interactive`; alternatively one of `--validate`, `--resume ID`, `--inspect ID`, or `--list`. | `induction chain chains/example.yaml --non-interactive` | Stage progress and final chain status. `--validate` prints validation success; `--inspect` prints a manifest; `--list` prints executions newest first. |
-
-Chain actions are mutually exclusive. `--resume ID` resumes the next
-incomplete stage, `--inspect ID` prints a persisted manifest, and `--list`
-lists chain executions. Chain state is stored under `.chain-executions/`.
-
 ### Model manager and Hugging Face commands (beta)
 
 Every command under `induction models` is beta-gated and requires the explicit

@@ -78,9 +78,6 @@ type ClientOptions struct {
 	applicationToolHandler ApplicationToolHandler
 	// applicationToolChain stores the value represented by this member.
 	applicationToolChain ApplicationToolChain
-	// initialUserSuffix is appended only to the first logical pipeline prompt.
-	initialUserSuffix string
-	chainMetadata     *ChainSessionMetadata
 }
 
 // Logger is the logging contract used by Induction. The standard library's

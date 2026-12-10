@@ -1,9 +1,0 @@
-server: http://127.0.0.1:9998
-timeout: 20m
-pollInterval: 2s
-loadWaitInterval: 1s
-sidebarWidth: 45
-mcpServers: []
-log:
-  console: false
-  truncateOnRun: false

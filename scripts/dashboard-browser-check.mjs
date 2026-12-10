@@ -27,9 +27,7 @@ const views = [
   ['modalities', 'modalities'],
   ['recommendations', 'recommendations'],
   ['systemone', 'systemone'],
-  ['sia', 'sia'],
   ['variables', 'variables'],
-  ['sia-variables', 'sia-variables'],
 ];
 try {
   await page.goto(pathToFileURL(htmlPath).href, { waitUntil: 'load' });
@@ -93,9 +91,6 @@ try {
   await page.locator('[data-view="overview"]').click();
   await page.locator('[data-view="variables"]').click();
   assert.equal(await page.locator('#variableCount').innerText(), variableCount);
-  await page.locator('[data-view="sia"]').click();
-  assert.equal(await page.locator('#sia .compare-controls').count(), 0);
-  assert.ok(await page.locator('#siaContent').count());
   await page.locator('#themeToggle').click();
   const persistedTheme = await page.locator('html').getAttribute('data-theme');
   await page.reload();

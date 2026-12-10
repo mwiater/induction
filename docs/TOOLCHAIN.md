@@ -63,7 +63,6 @@ A clean run produces no diagnostic output and exits with status 0. Findings
 include the source location, rule, and message, for example:
 
 ```text
-internal/appliance/appliance_test.go:87:16: Error return value of `os.Chdir` is not checked (errcheck)
 internal/core/api.go:174:14: http.NoBody should be preferred to the nil request body (gocritic)
 ```
 
