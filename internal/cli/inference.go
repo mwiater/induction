@@ -59,10 +59,10 @@ type inferenceFlags struct {
 // addInferenceFlags performs the internal operation described by its signature.
 func addInferenceFlags(root *cobra.Command, f *inferenceFlags) {
 	root.Flags().StringVar(&f.model, "model", "", "model ID to use for inference")
-	root.Flags().StringVar(&f.userPrompt, "userPrompt", "", "initial user prompt")
-	root.Flags().StringVar(&f.systemPrompt, "systemPrompt", "", "system prompt override")
-	root.Flags().StringVar(&f.responseFormat, "responseFormat", "", "response format: text, json_object, or json_schema")
-	root.Flags().StringVar(&f.jsonSchema, "jsonSchema", "", "inline JSON schema object")
+	root.Flags().StringVar(&f.userPrompt, "user-prompt", "", "initial user prompt")
+	root.Flags().StringVar(&f.systemPrompt, "system-prompt", "", "system prompt override")
+	root.Flags().StringVar(&f.responseFormat, "response-format", "", "response format: text, json_object, or json_schema")
+	root.Flags().StringVar(&f.jsonSchema, "json-schema", "", "inline JSON schema object")
 	root.Flags().StringVar(&f.image, "image", "", "local image path")
 	root.Flags().StringVar(&f.document, "document", "", "local PDF/document path")
 	root.Flags().StringVar(&f.documents, "documents", "", "directory containing local PDF files")
@@ -82,9 +82,9 @@ func addInferenceFlags(root *cobra.Command, f *inferenceFlags) {
 	root.Flags().Float64Var(&f.presencePenalty, "presence-penalty", 0, "request presence-penalty override")
 	root.Flags().Float64Var(&f.frequencyPenalty, "frequency-penalty", 0, "request frequency-penalty override")
 	root.Flags().IntVar(&f.repeatLastN, "repeat-last-n", 0, "request repeat-last-n override")
-	root.Flags().BoolVar(&f.autosubmit, "autosubmit", false, "submit --userPrompt automatically")
-	root.Flags().BoolVar(&f.autoexit, "autoexit", false, "exit after the automated response and session save")
-	root.Flags().BoolVar(&f.usemcp, "usemcp", false, "enable configured MCP servers for this inference")
+	root.Flags().BoolVar(&f.autosubmit, "auto-submit", false, "submit --user-prompt automatically")
+	root.Flags().BoolVar(&f.autoexit, "auto-exit", false, "exit after the automated response and session save")
+	root.Flags().BoolVar(&f.usemcp, "use-mcp", false, "enable configured MCP servers for this inference")
 }
 
 // applyPipelineModelOverrides replaces the model used by ordinary and
@@ -134,7 +134,7 @@ func runInference(ctx context.Context, f inferenceFlags, in io.Reader, out io.Wr
 		applyPipelineModelOverrides(p, f.pipelineModel, f.pipelineDecisionModel)
 		prompt := pipelineInitialPrompt(p, f.userPrompt)
 		if prompt == "" {
-			return errors.New("pipeline requires a top-level prompt, --userPrompt, or a first-step userPrompt")
+			return errors.New("pipeline requires a top-level prompt, --user-prompt, or a first-step userPrompt")
 		}
 		if strings.TrimSpace(p.Config) != "" {
 			configPath = p.Config
@@ -194,10 +194,10 @@ func runInference(ctx context.Context, f inferenceFlags, in io.Reader, out io.Wr
 		return errors.New("missing required --model flag (unless --pipeline is used)")
 	}
 	if f.autosubmit && strings.TrimSpace(f.userPrompt) == "" {
-		return errors.New("--autosubmit requires --userPrompt with non-empty text")
+		return errors.New("--auto-submit requires --user-prompt with non-empty text")
 	}
 	if f.autoexit && !f.autosubmit {
-		return errors.New("--autoexit requires --autosubmit")
+		return errors.New("--auto-exit requires --auto-submit")
 	}
 
 	var req *induction.ChatRequest
@@ -339,7 +339,7 @@ func applyOutputFormat(req *induction.ChatRequest, f inferenceFlags) error {
 		switch typeName {
 		case "text", "json", "json_object", "json_schema":
 		default:
-			return fmt.Errorf("--responseFormat has unsupported type %q", f.responseFormat)
+			return fmt.Errorf("--response-format has unsupported type %q", f.responseFormat)
 		}
 		req.ResponseFormat = &induction.ResponseFormat{Type: typeName}
 	}
@@ -347,11 +347,11 @@ func applyOutputFormat(req *induction.ChatRequest, f inferenceFlags) error {
 		return nil
 	}
 	if req.ResponseFormat == nil || (req.ResponseFormat.Type != "json" && req.ResponseFormat.Type != "json_object" && req.ResponseFormat.Type != "json_schema") {
-		return errors.New("--jsonSchema requires --responseFormat json_object or json_schema")
+		return errors.New("--json-schema requires --response-format json_object or json_schema")
 	}
 	var schema map[string]any
 	if err := json.Unmarshal([]byte(f.jsonSchema), &schema); err != nil || schema == nil {
-		return fmt.Errorf("--jsonSchema must be a valid JSON object: %w", err)
+		return fmt.Errorf("--json-schema must be a valid JSON object: %w", err)
 	}
 	req.JSONSchema = schema
 	return nil

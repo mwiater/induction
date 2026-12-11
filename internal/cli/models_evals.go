@@ -16,7 +16,7 @@ func newModelsEvalsCommand(configPath *string) *cobra.Command {
 	var modelID, repositoryID string
 	var dryRun, debug, migrateOnly bool
 	command := &cobra.Command{
-		Use: "evals", Short: "sync published Hugging Face model evaluations", Args: cobra.NoArgs,
+		Use: "sync-evaluations", Short: "synchronize published model evaluations", Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if migrateOnly {
 				if modelID != "" || repositoryID != "" || dryRun {
@@ -46,6 +46,9 @@ func newModelsEvalsCommand(configPath *string) *cobra.Command {
 			}
 			cfg, err := induction.LoadConfig(*configPath)
 			if err != nil {
+				return err
+			}
+			if err := requireHuggingFaceToken(cfg.ModelManager.HuggingFaceToken, *configPath); err != nil {
 				return err
 			}
 			allowedFamilies, err := evals.ResolveBenchmarkFamilies(cfg.EvalsToInclude)

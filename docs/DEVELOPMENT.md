@@ -25,7 +25,7 @@ Exported Go declarations are part of the public API and must have GoDoc-style
 comments that begin with the declaration name. Keep comments beside the code
 they describe, and update the focused guides when a command, configuration
 field, persistence path, or pipeline behavior changes. The CLI reference must
-include every command exposed by `induction list commands`; the checked-in
+include every command exposed by `induction tools list-commands`; the checked-in
 examples should continue to point at existing pipeline files.
 
 Before submitting documentation or API changes, run:

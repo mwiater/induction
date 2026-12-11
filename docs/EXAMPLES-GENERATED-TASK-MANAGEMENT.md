@@ -12,7 +12,7 @@ The source request is kept in
 From the repository root:
 
 ```bash
-go run ./cmd/induction pipeline generate \
+go run ./cmd/induction pipelines generate \
   --model "Qwen-3.6-35B-A3B-MTP-Coding-Q8_K_XL" \
   --prompt-file data/fixtures/pipelinegen/task-management-api-prompt-01.txt \
   --output pipelines/generated/generated-pipeline-task-management-api.yaml \
@@ -47,7 +47,7 @@ The dinner-party prompt is kept in
 [`data/fixtures/pipelinegen/plan-a-dinner-party-prompt-02.txt`](../data/fixtures/pipelinegen/plan-a-dinner-party-prompt-02.txt).
 
 ```bash
-go run ./cmd/induction pipeline generate \
+go run ./cmd/induction pipelines generate \
   --model "Qwen-3.6-35B-A3B-MTP-Coding-Q8_K_XL" \
   --decision-model "Kev-4B-Q8_0" \
   --prompt-file data/fixtures/pipelinegen/plan-a-dinner-party-prompt-02.txt \

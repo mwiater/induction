@@ -117,7 +117,7 @@ func TestSessionsFailedCommandListsFailures(t *testing.T) {
 	var out bytes.Buffer
 	command.SetOut(&out)
 	command.SetErr(&out)
-	command.SetArgs([]string{"sessions", "failed"})
+	command.SetArgs([]string{"sessions", "list-failed"})
 	if err := command.Execute(); err != nil {
 		t.Fatal(err)
 	}

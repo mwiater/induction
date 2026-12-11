@@ -1,6 +1,6 @@
 # Model observatory
 
-`induction dashboard generate` builds a historical model-observatory projection
+`induction tools generate-dashboard` builds a historical model-observatory projection
 from persisted session snapshots. It writes
 `data/dashboard/session_metrics.json` and a self-contained
 `data/dashboard/dashboard.html`. Open the generated HTML with `file://`; it

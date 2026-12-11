@@ -133,6 +133,30 @@ func (r *Resolver) CheckPostgres(ctx context.Context) error {
 	return r.postgres.check(ctx)
 }
 
+// InitPostgres creates the Induction-owned schema and pipeline table.
+func (r *Resolver) InitPostgres(ctx context.Context) error {
+	if r == nil || r.postgres == nil {
+		return ErrSourceDisabled
+	}
+	return r.postgres.init(ctx)
+}
+
+// MigratePostgres applies repeatable Induction-owned schema migrations.
+func (r *Resolver) MigratePostgres(ctx context.Context) error {
+	if r == nil || r.postgres == nil {
+		return ErrSourceDisabled
+	}
+	return r.postgres.migrate(ctx)
+}
+
+// StatusPostgres reports the configured Induction database area.
+func (r *Resolver) StatusPostgres(ctx context.Context) (DatabaseStatus, error) {
+	if r == nil || r.postgres == nil {
+		return DatabaseStatus{}, ErrSourceDisabled
+	}
+	return r.postgres.status(ctx)
+}
+
 // SyncPipelines adds or updates root-level YAML files without deleting rows.
 func (r *Resolver) SyncPipelines(ctx context.Context, directory string) (SyncResult, error) {
 	if r == nil || r.postgres == nil {

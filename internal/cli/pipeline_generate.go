@@ -13,7 +13,7 @@ import (
 
 // newPipelineCommand performs the internal operation described by its signature.
 func newPipelineCommand(configPath *string) *cobra.Command {
-	pipeline := &cobra.Command{Use: "pipeline", Short: "create and work with pipelines"}
+	pipeline := &cobra.Command{Use: "pipelines", Short: "create and work with pipelines"}
 	var model, decisionModel, prompt, promptFile, output string
 	var force, validate bool
 	generate := &cobra.Command{
@@ -100,8 +100,14 @@ func newPipelineCommand(configPath *string) *cobra.Command {
 	generate.Flags().StringVar(&output, "output", "", "output pipeline YAML path")
 	generate.Flags().BoolVar(&force, "force", false, "overwrite an existing output file")
 	generate.Flags().BoolVar(&validate, "validate", false, "append a read-only final validation step")
+	markRequiredFlagsForDisplay(generate, "model", "output")
 	pipeline.AddCommand(generate)
+	pipeline.AddCommand(newPipelineRunAllCommand(configPath))
 	pipeline.AddCommand(newPipelineResolveCommand(configPath))
+	pipeline.PersistentFlags().String("store", "local", "pipeline storage: local or postgres")
+	for _, command := range newPostgresqlCommand(configPath).Commands() {
+		pipeline.AddCommand(command)
+	}
 	return pipeline
 }
 
