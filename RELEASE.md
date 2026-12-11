@@ -303,7 +303,78 @@ git fetch --prune origin
 Never delete `main`, `development`, release tags, recovery branches, or
 other long-lived branches as routine cleanup.
 
-## 10. Confirm readiness for the next feature
+## 10. Publish the documentation
+
+After the release succeeds, `main` and `development` are synchronized, and
+short-lived release branches have been cleaned up, publish the documentation
+before creating the next feature branch.
+
+### 10.1 One-time documentation setup
+
+Install `gomarkdoc` locally:
+
+```bash
+go install github.com/princjef/gomarkdoc/cmd/gomarkdoc@latest
+```
+
+Generate the first documentation build from `main`:
+
+```bash
+git switch main
+mkdir -p /tmp/docs
+gomarkdoc --output /tmp/docs/index.md ./...
+```
+
+If `gh-pages` does not exist, create and publish the orphan branch. The
+`git rm -rf .` command is intentional here: it runs only on the new orphan
+branch so that the branch contains documentation files rather than source
+history.
+
+```bash
+git switch --orphan gh-pages
+git rm -rf .
+cp -r /tmp/docs/* .
+git add index.md
+git commit -m "Initial docs deployment"
+git push -u origin gh-pages
+```
+
+Enable GitHub Pages once in the repository settings:
+
+1. Open **Settings** → **Pages** on GitHub.
+2. Under **Source**, select **Deploy from a branch**.
+3. Select branch `gh-pages` and folder `/ (root)`.
+4. Click **Save**.
+
+The site will be available at:
+`https://<username>.github.io/<repository-name>/`.
+
+### 10.2 Update and publish documentation
+
+For each release, generate documentation from the released `main` branch,
+publish it to `gh-pages`, and return to `development`:
+
+```bash
+git switch main
+git pull --ff-only origin main
+mkdir -p /tmp/docs
+gomarkdoc --output /tmp/docs/index.md ./...
+
+git switch gh-pages
+git pull --ff-only origin gh-pages
+cp -r /tmp/docs/* .
+git add index.md
+git commit -m "Update documentation"
+git push origin gh-pages
+
+git switch development
+git pull --ff-only origin development
+```
+
+Confirm that the documentation push succeeds and that the working tree is
+clean before proceeding.
+
+## 11. Confirm readiness for the next feature
 
 The repository is ready for another feature only when the final checks pass and
 the next branch is created from current `development`:
