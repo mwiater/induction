@@ -73,10 +73,12 @@ Package induction preserves the public Induction API while delegating its implem
   - [func WithInferenceCompleted\(callback func\(\*ModelSnapshot, string\)\) ClientOption](<#WithInferenceCompleted>)
   - [func WithInitialChatPrompt\(prompt string, autoSubmit bool\) ClientOption](<#WithInitialChatPrompt>)
   - [func WithInitialModelSelection\(enabled bool\) ClientOption](<#WithInitialModelSelection>)
+  - [func WithKeepModelsLoaded\(\) ClientOption](<#WithKeepModelsLoaded>)
   - [func WithLiveMetricsOverlay\(enabled bool\) ClientOption](<#WithLiveMetricsOverlay>)
   - [func WithLoadWaitInterval\(d time.Duration\) ClientOption](<#WithLoadWaitInterval>)
   - [func WithLogger\(logger Logger\) ClientOption](<#WithLogger>)
   - [func WithMCPFooter\(enabled bool\) ClientOption](<#WithMCPFooter>)
+  - [func WithMaxModels\(maxModels int\) ClientOption](<#WithMaxModels>)
   - [func WithPipeline\(pipeline \*Pipeline\) ClientOption](<#WithPipeline>)
   - [func WithPollInterval\(d time.Duration\) ClientOption](<#WithPollInterval>)
   - [func WithSessionSaved\(callback func\(string\)\) ClientOption](<#WithSessionSaved>)
@@ -150,6 +152,14 @@ Package induction preserves the public Induction API while delegating its implem
 - [type MetricsData](<#MetricsData>)
 - [type ModelCapabilities](<#ModelCapabilities>)
 - [type ModelCatalogEntry](<#ModelCatalogEntry>)
+- [type ModelFit](<#ModelFit>)
+  - [func BuildModelFit\(options ModelFitOptions\) \(\*ModelFit, error\)](<#BuildModelFit>)
+- [type ModelFitCandidate](<#ModelFitCandidate>)
+- [type ModelFitOptions](<#ModelFitOptions>)
+- [type ModelFitProgress](<#ModelFitProgress>)
+- [type ModelFitShape](<#ModelFitShape>)
+- [type ModelFitSource](<#ModelFitSource>)
+- [type ModelFitStatistics](<#ModelFitStatistics>)
 - [type ModelInspection](<#ModelInspection>)
 - [type ModelLifecycleEvent](<#ModelLifecycleEvent>)
 - [type ModelLoadProgress](<#ModelLoadProgress>)
@@ -161,6 +171,7 @@ Package induction preserves the public Induction API while delegating its implem
   - [func GenerateSnapshot\(ctx context.Context, endpoint string, req \*ChatRequest, options ...ClientOption\) \(\*ModelSnapshot, error\)](<#GenerateSnapshot>)
 - [type Pipeline](<#Pipeline>)
   - [func LoadPipeline\(path string\) \(\*Pipeline, error\)](<#LoadPipeline>)
+  - [func LoadPipelineWithConfig\(path string, config \*Config\) \(\*Pipeline, error\)](<#LoadPipelineWithConfig>)
 - [type PipelineArtifact](<#PipelineArtifact>)
 - [type PipelineItemResult](<#PipelineItemResult>)
   - [func RunPipelineItem\(ctx context.Context, client \*Client, pipeline \*Pipeline, input InputSet\) \(\*PipelineItemResult, error\)](<#RunPipelineItem>)
@@ -193,6 +204,17 @@ Package induction preserves the public Induction API while delegating its implem
 - [type SessionCleanupResult](<#SessionCleanupResult>)
   - [func CleanSessions\(directory string\) \(SessionCleanupResult, error\)](<#CleanSessions>)
   - [func CleanSessionsIncludingFailed\(directory string\) \(SessionCleanupResult, error\)](<#CleanSessionsIncludingFailed>)
+- [type SessionSummary](<#SessionSummary>)
+  - [func BuildSessionSummary\(options SessionSummaryOptions\) \(\*SessionSummary, error\)](<#BuildSessionSummary>)
+- [type SessionSummaryArtifacts](<#SessionSummaryArtifacts>)
+- [type SessionSummaryBatches](<#SessionSummaryBatches>)
+- [type SessionSummaryCatalogModel](<#SessionSummaryCatalogModel>)
+- [type SessionSummaryFailure](<#SessionSummaryFailure>)
+- [type SessionSummaryModel](<#SessionSummaryModel>)
+- [type SessionSummaryOptions](<#SessionSummaryOptions>)
+- [type SessionSummaryPipeline](<#SessionSummaryPipeline>)
+- [type SessionSummaryReconciliation](<#SessionSummaryReconciliation>)
+- [type SessionSummarySessions](<#SessionSummarySessions>)
 - [type SlotsData](<#SlotsData>)
 - [type StepOutputConfig](<#StepOutputConfig>)
 - [type SwitchOption](<#SwitchOption>)
@@ -233,8 +255,6 @@ const (
     DefaultDashboardIgnorePath = core.DefaultDashboardIgnorePath
     // DefaultDashboardMetricsPath is the default generated metrics path.
     DefaultDashboardMetricsPath = core.DefaultDashboardMetricsPath
-    // DefaultDashboardSIAMetricsPath is the default SIA metrics path.
-    DefaultDashboardSIAMetricsPath = core.DefaultDashboardSIAMetricsPath
     // DefaultDashboardTemplatePath is the default dashboard template path.
     DefaultDashboardTemplatePath = core.DefaultDashboardTemplatePath
     // DefaultDashboardHTMLPath is the default generated dashboard path.
@@ -306,7 +326,7 @@ var (
 ```
 
 <a name="CheckHealth"></a>
-## func [CheckHealth](<https://github.com/mwiater/induction/blob/main/induction.go#L482>)
+## func [CheckHealth](<https://github.com/mwiater/induction/blob/main/induction.go#L515>)
 
 ```go
 func CheckHealth(endpoint string, options ...ClientOption) error
@@ -315,7 +335,7 @@ func CheckHealth(endpoint string, options ...ClientOption) error
 CheckHealth delegates to the corresponding core package operation.
 
 <a name="Cleanup"></a>
-## func [Cleanup](<https://github.com/mwiater/induction/blob/main/induction.go#L502>)
+## func [Cleanup](<https://github.com/mwiater/induction/blob/main/induction.go#L535>)
 
 ```go
 func Cleanup(out io.Writer)
@@ -324,7 +344,7 @@ func Cleanup(out io.Writer)
 Cleanup delegates to the corresponding core package operation.
 
 <a name="ExtractPDFText"></a>
-## func [ExtractPDFText](<https://github.com/mwiater/induction/blob/main/induction.go#L510>)
+## func [ExtractPDFText](<https://github.com/mwiater/induction/blob/main/induction.go#L543>)
 
 ```go
 func ExtractPDFText(path string, maxBytes int64) (string, error)
@@ -333,7 +353,7 @@ func ExtractPDFText(path string, maxBytes int64) (string, error)
 ExtractPDFText delegates to the corresponding core package operation.
 
 <a name="FileDataURL"></a>
-## func [FileDataURL](<https://github.com/mwiater/induction/blob/main/induction.go#L520>)
+## func [FileDataURL](<https://github.com/mwiater/induction/blob/main/induction.go#L553>)
 
 ```go
 func FileDataURL(path string, maxBytes int64) (dataURL, filename string, err error)
@@ -342,7 +362,7 @@ func FileDataURL(path string, maxBytes int64) (dataURL, filename string, err err
 FileDataURL delegates to the corresponding core package operation.
 
 <a name="ImageDataURL"></a>
-## func [ImageDataURL](<https://github.com/mwiater/induction/blob/main/induction.go#L540>)
+## func [ImageDataURL](<https://github.com/mwiater/induction/blob/main/induction.go#L573>)
 
 ```go
 func ImageDataURL(path string, maxBytes int64) (string, error)
@@ -351,7 +371,7 @@ func ImageDataURL(path string, maxBytes int64) (string, error)
 ImageDataURL delegates to the corresponding core package operation.
 
 <a name="InferApplicationToolsChat"></a>
-## func [InferApplicationToolsChat](<https://github.com/mwiater/induction/blob/main/induction.go#L550>)
+## func [InferApplicationToolsChat](<https://github.com/mwiater/induction/blob/main/induction.go#L583>)
 
 ```go
 func InferApplicationToolsChat(ctx context.Context, req *ChatRequest, in io.Reader, out io.Writer, handler ApplicationToolHandler, options ...ClientOption) error
@@ -360,7 +380,7 @@ func InferApplicationToolsChat(ctx context.Context, req *ChatRequest, in io.Read
 InferApplicationToolsChat delegates to the corresponding core package operation.
 
 <a name="InferChat"></a>
-## func [InferChat](<https://github.com/mwiater/induction/blob/main/induction.go#L555>)
+## func [InferChat](<https://github.com/mwiater/induction/blob/main/induction.go#L588>)
 
 ```go
 func InferChat(ctx context.Context, req *ChatRequest, in io.Reader, out io.Writer, options ...ClientOption) error
@@ -369,7 +389,7 @@ func InferChat(ctx context.Context, req *ChatRequest, in io.Reader, out io.Write
 InferChat delegates to the corresponding core package operation.
 
 <a name="InferMCPChat"></a>
-## func [InferMCPChat](<https://github.com/mwiater/induction/blob/main/induction.go#L565>)
+## func [InferMCPChat](<https://github.com/mwiater/induction/blob/main/induction.go#L598>)
 
 ```go
 func InferMCPChat(ctx context.Context, req *ChatRequest, in io.Reader, out io.Writer, options ...ClientOption) error
@@ -378,7 +398,7 @@ func InferMCPChat(ctx context.Context, req *ChatRequest, in io.Reader, out io.Wr
 InferMCPChat delegates to the corresponding core package operation.
 
 <a name="InferMCPChatWithApproval"></a>
-## func [InferMCPChatWithApproval](<https://github.com/mwiater/induction/blob/main/induction.go#L570>)
+## func [InferMCPChatWithApproval](<https://github.com/mwiater/induction/blob/main/induction.go#L603>)
 
 ```go
 func InferMCPChatWithApproval(ctx context.Context, req *ChatRequest, in io.Reader, out io.Writer, approve MCPApprovalFunc, options ...ClientOption) error
@@ -387,7 +407,7 @@ func InferMCPChatWithApproval(ctx context.Context, req *ChatRequest, in io.Reade
 InferMCPChatWithApproval delegates to the corresponding core package operation.
 
 <a name="InferMCPStream"></a>
-## func [InferMCPStream](<https://github.com/mwiater/induction/blob/main/induction.go#L575>)
+## func [InferMCPStream](<https://github.com/mwiater/induction/blob/main/induction.go#L608>)
 
 ```go
 func InferMCPStream(ctx context.Context, req *ChatRequest, out io.Writer, options ...ClientOption) error
@@ -396,7 +416,7 @@ func InferMCPStream(ctx context.Context, req *ChatRequest, out io.Writer, option
 InferMCPStream delegates to the corresponding core package operation.
 
 <a name="InferMCPStreamChat"></a>
-## func [InferMCPStreamChat](<https://github.com/mwiater/induction/blob/main/induction.go#L580>)
+## func [InferMCPStreamChat](<https://github.com/mwiater/induction/blob/main/induction.go#L613>)
 
 ```go
 func InferMCPStreamChat(ctx context.Context, req *ChatRequest, in io.Reader, out io.Writer, options ...ClientOption) error
@@ -405,7 +425,7 @@ func InferMCPStreamChat(ctx context.Context, req *ChatRequest, in io.Reader, out
 InferMCPStreamChat delegates to the corresponding core package operation.
 
 <a name="InferMCPStreamWithApproval"></a>
-## func [InferMCPStreamWithApproval](<https://github.com/mwiater/induction/blob/main/induction.go#L585>)
+## func [InferMCPStreamWithApproval](<https://github.com/mwiater/induction/blob/main/induction.go#L618>)
 
 ```go
 func InferMCPStreamWithApproval(ctx context.Context, req *ChatRequest, out io.Writer, approve MCPApprovalFunc, options ...ClientOption) error
@@ -414,7 +434,7 @@ func InferMCPStreamWithApproval(ctx context.Context, req *ChatRequest, out io.Wr
 InferMCPStreamWithApproval delegates to the corresponding core package operation.
 
 <a name="InferStream"></a>
-## func [InferStream](<https://github.com/mwiater/induction/blob/main/induction.go#L595>)
+## func [InferStream](<https://github.com/mwiater/induction/blob/main/induction.go#L628>)
 
 ```go
 func InferStream(ctx context.Context, req *ChatRequest, out io.Writer, options ...ClientOption) error
@@ -423,7 +443,7 @@ func InferStream(ctx context.Context, req *ChatRequest, out io.Writer, options .
 InferStream delegates to the corresponding core package operation.
 
 <a name="InferStreamChat"></a>
-## func [InferStreamChat](<https://github.com/mwiater/induction/blob/main/induction.go#L600>)
+## func [InferStreamChat](<https://github.com/mwiater/induction/blob/main/induction.go#L633>)
 
 ```go
 func InferStreamChat(ctx context.Context, req *ChatRequest, in io.Reader, out io.Writer, options ...ClientOption) error
@@ -432,7 +452,7 @@ func InferStreamChat(ctx context.Context, req *ChatRequest, in io.Reader, out io
 InferStreamChat delegates to the corresponding core package operation.
 
 <a name="InferStreamChunks"></a>
-## func [InferStreamChunks](<https://github.com/mwiater/induction/blob/main/induction.go#L605>)
+## func [InferStreamChunks](<https://github.com/mwiater/induction/blob/main/induction.go#L638>)
 
 ```go
 func InferStreamChunks(ctx context.Context, req *ChatRequest, yield func(InferenceStreamChunk) error, options ...ClientOption) error
@@ -441,7 +461,7 @@ func InferStreamChunks(ctx context.Context, req *ChatRequest, yield func(Inferen
 InferStreamChunks delegates to the corresponding core package operation.
 
 <a name="IsRemoteSource"></a>
-## func [IsRemoteSource](<https://github.com/mwiater/induction/blob/main/induction.go#L610>)
+## func [IsRemoteSource](<https://github.com/mwiater/induction/blob/main/induction.go#L643>)
 
 ```go
 func IsRemoteSource(source string) bool
@@ -450,7 +470,7 @@ func IsRemoteSource(source string) bool
 IsRemoteSource delegates to the corresponding core package operation.
 
 <a name="ListLoadedModels"></a>
-## func [ListLoadedModels](<https://github.com/mwiater/induction/blob/main/induction.go#L613>)
+## func [ListLoadedModels](<https://github.com/mwiater/induction/blob/main/induction.go#L646>)
 
 ```go
 func ListLoadedModels(endpoint string, options ...ClientOption) error
@@ -459,7 +479,7 @@ func ListLoadedModels(endpoint string, options ...ClientOption) error
 ListLoadedModels delegates to the corresponding core package operation.
 
 <a name="ListModels"></a>
-## func [ListModels](<https://github.com/mwiater/induction/blob/main/induction.go#L618>)
+## func [ListModels](<https://github.com/mwiater/induction/blob/main/induction.go#L651>)
 
 ```go
 func ListModels(endpoint string, options ...ClientOption) error
@@ -468,7 +488,7 @@ func ListModels(endpoint string, options ...ClientOption) error
 ListModels delegates to the corresponding core package operation.
 
 <a name="RenderSessionTranscript"></a>
-## func [RenderSessionTranscript](<https://github.com/mwiater/induction/blob/main/induction.go#L653>)
+## func [RenderSessionTranscript](<https://github.com/mwiater/induction/blob/main/induction.go#L691>)
 
 ```go
 func RenderSessionTranscript(out io.Writer, session *ChatSession) error
@@ -477,7 +497,7 @@ func RenderSessionTranscript(out io.Writer, session *ChatSession) error
 RenderSessionTranscript delegates to the corresponding core package operation.
 
 <a name="ResolveArtifactPath"></a>
-## func [ResolveArtifactPath](<https://github.com/mwiater/induction/blob/main/induction.go#L658>)
+## func [ResolveArtifactPath](<https://github.com/mwiater/induction/blob/main/induction.go#L696>)
 
 ```go
 func ResolveArtifactPath(configuredPath string, ctx ArtifactPathContext) (string, error)
@@ -486,7 +506,7 @@ func ResolveArtifactPath(configuredPath string, ctx ArtifactPathContext) (string
 ResolveArtifactPath delegates to the corresponding core package operation.
 
 <a name="RunConsoleThemePreview"></a>
-## func [RunConsoleThemePreview](<https://github.com/mwiater/induction/blob/main/induction.go#L668>)
+## func [RunConsoleThemePreview](<https://github.com/mwiater/induction/blob/main/induction.go#L706>)
 
 ```go
 func RunConsoleThemePreview(ctx context.Context, in io.Reader, out io.Writer) error
@@ -495,7 +515,7 @@ func RunConsoleThemePreview(ctx context.Context, in io.Reader, out io.Writer) er
 RunConsoleThemePreview delegates to the corresponding core package operation.
 
 <a name="RunPipelineHeadless"></a>
-## func [RunPipelineHeadless](<https://github.com/mwiater/induction/blob/main/induction.go#L673>)
+## func [RunPipelineHeadless](<https://github.com/mwiater/induction/blob/main/induction.go#L711>)
 
 ```go
 func RunPipelineHeadless(ctx context.Context, pipeline *Pipeline, out io.Writer, options ...ClientOption) error
@@ -504,7 +524,7 @@ func RunPipelineHeadless(ctx context.Context, pipeline *Pipeline, out io.Writer,
 RunPipelineHeadless delegates to the corresponding core package operation.
 
 <a name="WriteDashboardHTML"></a>
-## func [WriteDashboardHTML](<https://github.com/mwiater/induction/blob/main/induction.go#L703>)
+## func [WriteDashboardHTML](<https://github.com/mwiater/induction/blob/main/induction.go#L741>)
 
 ```go
 func WriteDashboardHTML(templatePath, path string, metrics *DashboardMetrics) error
@@ -513,7 +533,7 @@ func WriteDashboardHTML(templatePath, path string, metrics *DashboardMetrics) er
 WriteDashboardHTML delegates to the corresponding core package operation.
 
 <a name="WriteDashboardMetrics"></a>
-## func [WriteDashboardMetrics](<https://github.com/mwiater/induction/blob/main/induction.go#L708>)
+## func [WriteDashboardMetrics](<https://github.com/mwiater/induction/blob/main/induction.go#L746>)
 
 ```go
 func WriteDashboardMetrics(path string, metrics *DashboardMetrics) error
@@ -558,7 +578,7 @@ type Batch = core.Batch
 ```
 
 <a name="RunBatch"></a>
-### func [RunBatch](<https://github.com/mwiater/induction/blob/main/induction.go#L663>)
+### func [RunBatch](<https://github.com/mwiater/induction/blob/main/induction.go#L701>)
 
 ```go
 func RunBatch(ctx context.Context, pipeline *Pipeline, directory string, executor BatchExecutor, progress func(*Batch)) (*Batch, error)
@@ -666,7 +686,7 @@ type ChatSession = core.ChatSession
 ```
 
 <a name="LoadChatSession"></a>
-### func [LoadChatSession](<https://github.com/mwiater/induction/blob/main/induction.go#L623>)
+### func [LoadChatSession](<https://github.com/mwiater/induction/blob/main/induction.go#L656>)
 
 ```go
 func LoadChatSession(path string) (*ChatSession, error)
@@ -684,7 +704,7 @@ type ChatSessionSummary = core.ChatSessionSummary
 ```
 
 <a name="ChoiceLogprobs"></a>
-## type [ChoiceLogprobs](<https://github.com/mwiater/induction/blob/main/induction.go#L68>)
+## type [ChoiceLogprobs](<https://github.com/mwiater/induction/blob/main/induction.go#L93>)
 
 ChoiceLogprobs is the public API alias for the corresponding core type.
 
@@ -693,7 +713,7 @@ type ChoiceLogprobs = core.ChoiceLogprobs
 ```
 
 <a name="ClassificationConfig"></a>
-## type [ClassificationConfig](<https://github.com/mwiater/induction/blob/main/induction.go#L71>)
+## type [ClassificationConfig](<https://github.com/mwiater/induction/blob/main/induction.go#L96>)
 
 ClassificationConfig is the public API alias for the corresponding core type.
 
@@ -702,7 +722,7 @@ type ClassificationConfig = core.ClassificationConfig
 ```
 
 <a name="ClassificationResult"></a>
-## type [ClassificationResult](<https://github.com/mwiater/induction/blob/main/induction.go#L74>)
+## type [ClassificationResult](<https://github.com/mwiater/induction/blob/main/induction.go#L99>)
 
 ClassificationResult is the public API alias for the corresponding core type.
 
@@ -711,7 +731,7 @@ type ClassificationResult = core.ClassificationResult
 ```
 
 <a name="Client"></a>
-## type [Client](<https://github.com/mwiater/induction/blob/main/induction.go#L77>)
+## type [Client](<https://github.com/mwiater/induction/blob/main/induction.go#L102>)
 
 Client is the public API alias for the corresponding core type.
 
@@ -720,7 +740,7 @@ type Client = core.Client
 ```
 
 <a name="NewClient"></a>
-### func [NewClient](<https://github.com/mwiater/induction/blob/main/induction.go#L637>)
+### func [NewClient](<https://github.com/mwiater/induction/blob/main/induction.go#L675>)
 
 ```go
 func NewClient(ctx context.Context, endpoint string, options ...ClientOption) *Client
@@ -729,7 +749,7 @@ func NewClient(ctx context.Context, endpoint string, options ...ClientOption) *C
 NewClient delegates to the corresponding core package operation.
 
 <a name="NewClientFromConfig"></a>
-### func [NewClientFromConfig](<https://github.com/mwiater/induction/blob/main/induction.go#L642>)
+### func [NewClientFromConfig](<https://github.com/mwiater/induction/blob/main/induction.go#L680>)
 
 ```go
 func NewClientFromConfig(ctx context.Context, options ...ClientOption) (*Client, error)
@@ -738,7 +758,7 @@ func NewClientFromConfig(ctx context.Context, options ...ClientOption) (*Client,
 NewClientFromConfig delegates to the corresponding core package operation.
 
 <a name="ClientOption"></a>
-## type [ClientOption](<https://github.com/mwiater/induction/blob/main/induction.go#L80>)
+## type [ClientOption](<https://github.com/mwiater/induction/blob/main/induction.go#L105>)
 
 ClientOption is the public API alias for the corresponding core type.
 
@@ -747,7 +767,7 @@ type ClientOption = core.ClientOption
 ```
 
 <a name="WithApplicationToolChain"></a>
-### func [WithApplicationToolChain](<https://github.com/mwiater/induction/blob/main/induction.go#L713>)
+### func [WithApplicationToolChain](<https://github.com/mwiater/induction/blob/main/induction.go#L751>)
 
 ```go
 func WithApplicationToolChain(chain ApplicationToolChain) ClientOption
@@ -756,7 +776,7 @@ func WithApplicationToolChain(chain ApplicationToolChain) ClientOption
 WithApplicationToolChain delegates to the corresponding core package operation.
 
 <a name="WithApplicationToolHandler"></a>
-### func [WithApplicationToolHandler](<https://github.com/mwiater/induction/blob/main/induction.go#L718>)
+### func [WithApplicationToolHandler](<https://github.com/mwiater/induction/blob/main/induction.go#L756>)
 
 ```go
 func WithApplicationToolHandler(handler ApplicationToolHandler) ClientOption
@@ -765,7 +785,7 @@ func WithApplicationToolHandler(handler ApplicationToolHandler) ClientOption
 WithApplicationToolHandler delegates to the corresponding core package operation.
 
 <a name="WithArtifactPathContext"></a>
-### func [WithArtifactPathContext](<https://github.com/mwiater/induction/blob/main/induction.go#L723>)
+### func [WithArtifactPathContext](<https://github.com/mwiater/induction/blob/main/induction.go#L761>)
 
 ```go
 func WithArtifactPathContext(value ArtifactPathContext) ClientOption
@@ -774,7 +794,7 @@ func WithArtifactPathContext(value ArtifactPathContext) ClientOption
 WithArtifactPathContext delegates to the corresponding core package operation.
 
 <a name="WithAutoExitAfterInitialChat"></a>
-### func [WithAutoExitAfterInitialChat](<https://github.com/mwiater/induction/blob/main/induction.go#L728>)
+### func [WithAutoExitAfterInitialChat](<https://github.com/mwiater/induction/blob/main/induction.go#L766>)
 
 ```go
 func WithAutoExitAfterInitialChat(enabled bool) ClientOption
@@ -783,7 +803,7 @@ func WithAutoExitAfterInitialChat(enabled bool) ClientOption
 WithAutoExitAfterInitialChat delegates to the corresponding core package operation.
 
 <a name="WithBatchMetadata"></a>
-### func [WithBatchMetadata](<https://github.com/mwiater/induction/blob/main/induction.go#L733>)
+### func [WithBatchMetadata](<https://github.com/mwiater/induction/blob/main/induction.go#L771>)
 
 ```go
 func WithBatchMetadata(batchID, itemID string) ClientOption
@@ -792,7 +812,7 @@ func WithBatchMetadata(batchID, itemID string) ClientOption
 WithBatchMetadata delegates to the corresponding core package operation.
 
 <a name="WithConfigPath"></a>
-### func [WithConfigPath](<https://github.com/mwiater/induction/blob/main/induction.go#L738>)
+### func [WithConfigPath](<https://github.com/mwiater/induction/blob/main/induction.go#L776>)
 
 ```go
 func WithConfigPath(path string) ClientOption
@@ -801,7 +821,7 @@ func WithConfigPath(path string) ClientOption
 WithConfigPath delegates to the corresponding core package operation.
 
 <a name="WithHTTPClient"></a>
-### func [WithHTTPClient](<https://github.com/mwiater/induction/blob/main/induction.go#L741>)
+### func [WithHTTPClient](<https://github.com/mwiater/induction/blob/main/induction.go#L779>)
 
 ```go
 func WithHTTPClient(c *http.Client) ClientOption
@@ -810,7 +830,7 @@ func WithHTTPClient(c *http.Client) ClientOption
 WithHTTPClient delegates to the corresponding core package operation.
 
 <a name="WithInferenceCompleted"></a>
-### func [WithInferenceCompleted](<https://github.com/mwiater/induction/blob/main/induction.go#L744>)
+### func [WithInferenceCompleted](<https://github.com/mwiater/induction/blob/main/induction.go#L788>)
 
 ```go
 func WithInferenceCompleted(callback func(*ModelSnapshot, string)) ClientOption
@@ -819,7 +839,7 @@ func WithInferenceCompleted(callback func(*ModelSnapshot, string)) ClientOption
 WithInferenceCompleted delegates to the corresponding core package operation.
 
 <a name="WithInitialChatPrompt"></a>
-### func [WithInitialChatPrompt](<https://github.com/mwiater/induction/blob/main/induction.go#L749>)
+### func [WithInitialChatPrompt](<https://github.com/mwiater/induction/blob/main/induction.go#L793>)
 
 ```go
 func WithInitialChatPrompt(prompt string, autoSubmit bool) ClientOption
@@ -828,7 +848,7 @@ func WithInitialChatPrompt(prompt string, autoSubmit bool) ClientOption
 WithInitialChatPrompt delegates to the corresponding core package operation.
 
 <a name="WithInitialModelSelection"></a>
-### func [WithInitialModelSelection](<https://github.com/mwiater/induction/blob/main/induction.go#L754>)
+### func [WithInitialModelSelection](<https://github.com/mwiater/induction/blob/main/induction.go#L798>)
 
 ```go
 func WithInitialModelSelection(enabled bool) ClientOption
@@ -836,8 +856,17 @@ func WithInitialModelSelection(enabled bool) ClientOption
 
 WithInitialModelSelection delegates to the corresponding core package operation.
 
+<a name="WithKeepModelsLoaded"></a>
+### func [WithKeepModelsLoaded](<https://github.com/mwiater/induction/blob/main/induction.go#L782>)
+
+```go
+func WithKeepModelsLoaded() ClientOption
+```
+
+WithKeepModelsLoaded delegates to the corresponding core package operation.
+
 <a name="WithLiveMetricsOverlay"></a>
-### func [WithLiveMetricsOverlay](<https://github.com/mwiater/induction/blob/main/induction.go#L759>)
+### func [WithLiveMetricsOverlay](<https://github.com/mwiater/induction/blob/main/induction.go#L803>)
 
 ```go
 func WithLiveMetricsOverlay(enabled bool) ClientOption
@@ -846,7 +875,7 @@ func WithLiveMetricsOverlay(enabled bool) ClientOption
 WithLiveMetricsOverlay delegates to the corresponding core package operation.
 
 <a name="WithLoadWaitInterval"></a>
-### func [WithLoadWaitInterval](<https://github.com/mwiater/induction/blob/main/induction.go#L765>)
+### func [WithLoadWaitInterval](<https://github.com/mwiater/induction/blob/main/induction.go#L809>)
 
 ```go
 func WithLoadWaitInterval(d time.Duration) ClientOption
@@ -855,7 +884,7 @@ func WithLoadWaitInterval(d time.Duration) ClientOption
 WithLoadWaitInterval delegates to the corresponding core package operation.
 
 <a name="WithLogger"></a>
-### func [WithLogger](<https://github.com/mwiater/induction/blob/main/induction.go#L768>)
+### func [WithLogger](<https://github.com/mwiater/induction/blob/main/induction.go#L812>)
 
 ```go
 func WithLogger(logger Logger) ClientOption
@@ -864,7 +893,7 @@ func WithLogger(logger Logger) ClientOption
 WithLogger delegates to the corresponding core package operation.
 
 <a name="WithMCPFooter"></a>
-### func [WithMCPFooter](<https://github.com/mwiater/induction/blob/main/induction.go#L762>)
+### func [WithMCPFooter](<https://github.com/mwiater/induction/blob/main/induction.go#L806>)
 
 ```go
 func WithMCPFooter(enabled bool) ClientOption
@@ -872,8 +901,17 @@ func WithMCPFooter(enabled bool) ClientOption
 
 WithMCPFooter delegates to the corresponding core package operation.
 
+<a name="WithMaxModels"></a>
+### func [WithMaxModels](<https://github.com/mwiater/induction/blob/main/induction.go#L785>)
+
+```go
+func WithMaxModels(maxModels int) ClientOption
+```
+
+WithMaxModels delegates to the corresponding core package operation.
+
 <a name="WithPipeline"></a>
-### func [WithPipeline](<https://github.com/mwiater/induction/blob/main/induction.go#L771>)
+### func [WithPipeline](<https://github.com/mwiater/induction/blob/main/induction.go#L815>)
 
 ```go
 func WithPipeline(pipeline *Pipeline) ClientOption
@@ -882,7 +920,7 @@ func WithPipeline(pipeline *Pipeline) ClientOption
 WithPipeline delegates to the corresponding core package operation.
 
 <a name="WithPollInterval"></a>
-### func [WithPollInterval](<https://github.com/mwiater/induction/blob/main/induction.go#L774>)
+### func [WithPollInterval](<https://github.com/mwiater/induction/blob/main/induction.go#L818>)
 
 ```go
 func WithPollInterval(d time.Duration) ClientOption
@@ -891,7 +929,7 @@ func WithPollInterval(d time.Duration) ClientOption
 WithPollInterval delegates to the corresponding core package operation.
 
 <a name="WithSessionSaved"></a>
-### func [WithSessionSaved](<https://github.com/mwiater/induction/blob/main/induction.go#L777>)
+### func [WithSessionSaved](<https://github.com/mwiater/induction/blob/main/induction.go#L821>)
 
 ```go
 func WithSessionSaved(callback func(string)) ClientOption
@@ -900,7 +938,7 @@ func WithSessionSaved(callback func(string)) ClientOption
 WithSessionSaved delegates to the corresponding core package operation.
 
 <a name="ClientOptions"></a>
-## type [ClientOptions](<https://github.com/mwiater/induction/blob/main/induction.go#L83>)
+## type [ClientOptions](<https://github.com/mwiater/induction/blob/main/induction.go#L108>)
 
 ClientOptions is the public API alias for the corresponding core type.
 
@@ -909,7 +947,7 @@ type ClientOptions = core.ClientOptions
 ```
 
 <a name="Config"></a>
-## type [Config](<https://github.com/mwiater/induction/blob/main/induction.go#L86>)
+## type [Config](<https://github.com/mwiater/induction/blob/main/induction.go#L111>)
 
 Config is the public API alias for the corresponding core type.
 
@@ -918,7 +956,7 @@ type Config = core.Config
 ```
 
 <a name="LoadConfig"></a>
-### func [LoadConfig](<https://github.com/mwiater/induction/blob/main/induction.go#L626>)
+### func [LoadConfig](<https://github.com/mwiater/induction/blob/main/induction.go#L659>)
 
 ```go
 func LoadConfig(path ...string) (*Config, error)
@@ -927,7 +965,7 @@ func LoadConfig(path ...string) (*Config, error)
 LoadConfig delegates to the corresponding core package operation.
 
 <a name="ContentPart"></a>
-## type [ContentPart](<https://github.com/mwiater/induction/blob/main/induction.go#L89>)
+## type [ContentPart](<https://github.com/mwiater/induction/blob/main/induction.go#L114>)
 
 ContentPart is the public API alias for the corresponding core type.
 
@@ -936,7 +974,7 @@ type ContentPart = core.ContentPart
 ```
 
 <a name="DashboardConversation"></a>
-## type [DashboardConversation](<https://github.com/mwiater/induction/blob/main/induction.go#L92>)
+## type [DashboardConversation](<https://github.com/mwiater/induction/blob/main/induction.go#L117>)
 
 DashboardConversation is the public API alias for the corresponding core type.
 
@@ -945,7 +983,7 @@ type DashboardConversation = core.DashboardConversation
 ```
 
 <a name="DashboardEvalAggregate"></a>
-## type [DashboardEvalAggregate](<https://github.com/mwiater/induction/blob/main/induction.go#L95>)
+## type [DashboardEvalAggregate](<https://github.com/mwiater/induction/blob/main/induction.go#L120>)
 
 DashboardEvalAggregate is the public API alias for the corresponding core type.
 
@@ -954,7 +992,7 @@ type DashboardEvalAggregate = core.DashboardEvalAggregate
 ```
 
 <a name="DashboardEvalBenchmark"></a>
-## type [DashboardEvalBenchmark](<https://github.com/mwiater/induction/blob/main/induction.go#L98>)
+## type [DashboardEvalBenchmark](<https://github.com/mwiater/induction/blob/main/induction.go#L123>)
 
 DashboardEvalBenchmark is the public API alias for the corresponding core type.
 
@@ -963,7 +1001,7 @@ type DashboardEvalBenchmark = core.DashboardEvalBenchmark
 ```
 
 <a name="DashboardEvalData"></a>
-## type [DashboardEvalData](<https://github.com/mwiater/induction/blob/main/induction.go#L101>)
+## type [DashboardEvalData](<https://github.com/mwiater/induction/blob/main/induction.go#L126>)
 
 DashboardEvalData is the public API alias for the corresponding core type.
 
@@ -972,7 +1010,7 @@ type DashboardEvalData = core.DashboardEvalData
 ```
 
 <a name="DashboardEvalEngine"></a>
-## type [DashboardEvalEngine](<https://github.com/mwiater/induction/blob/main/induction.go#L104>)
+## type [DashboardEvalEngine](<https://github.com/mwiater/induction/blob/main/induction.go#L129>)
 
 DashboardEvalEngine is the public API alias for the corresponding core type.
 
@@ -981,7 +1019,7 @@ type DashboardEvalEngine = core.DashboardEvalEngine
 ```
 
 <a name="DashboardEvalServer"></a>
-## type [DashboardEvalServer](<https://github.com/mwiater/induction/blob/main/induction.go#L107>)
+## type [DashboardEvalServer](<https://github.com/mwiater/induction/blob/main/induction.go#L132>)
 
 DashboardEvalServer is the public API alias for the corresponding core type.
 
@@ -990,7 +1028,7 @@ type DashboardEvalServer = core.DashboardEvalServer
 ```
 
 <a name="DashboardEvalSuite"></a>
-## type [DashboardEvalSuite](<https://github.com/mwiater/induction/blob/main/induction.go#L110>)
+## type [DashboardEvalSuite](<https://github.com/mwiater/induction/blob/main/induction.go#L135>)
 
 DashboardEvalSuite is the public API alias for the corresponding core type.
 
@@ -999,7 +1037,7 @@ type DashboardEvalSuite = core.DashboardEvalSuite
 ```
 
 <a name="DashboardGenerateOptions"></a>
-## type [DashboardGenerateOptions](<https://github.com/mwiater/induction/blob/main/induction.go#L113>)
+## type [DashboardGenerateOptions](<https://github.com/mwiater/induction/blob/main/induction.go#L138>)
 
 DashboardGenerateOptions is the public API alias for the corresponding core type.
 
@@ -1008,7 +1046,7 @@ type DashboardGenerateOptions = core.DashboardGenerateOptions
 ```
 
 <a name="DashboardLoadEvent"></a>
-## type [DashboardLoadEvent](<https://github.com/mwiater/induction/blob/main/induction.go#L116>)
+## type [DashboardLoadEvent](<https://github.com/mwiater/induction/blob/main/induction.go#L141>)
 
 DashboardLoadEvent is the public API alias for the corresponding core type.
 
@@ -1017,7 +1055,7 @@ type DashboardLoadEvent = core.DashboardLoadEvent
 ```
 
 <a name="DashboardMetrics"></a>
-## type [DashboardMetrics](<https://github.com/mwiater/induction/blob/main/induction.go#L119>)
+## type [DashboardMetrics](<https://github.com/mwiater/induction/blob/main/induction.go#L144>)
 
 DashboardMetrics is the public API alias for the corresponding core type.
 
@@ -1026,7 +1064,7 @@ type DashboardMetrics = core.DashboardMetrics
 ```
 
 <a name="BuildDashboardMetrics"></a>
-### func [BuildDashboardMetrics](<https://github.com/mwiater/induction/blob/main/induction.go#L472>)
+### func [BuildDashboardMetrics](<https://github.com/mwiater/induction/blob/main/induction.go#L495>)
 
 ```go
 func BuildDashboardMetrics(sessionsDirectory string) (*DashboardMetrics, error)
@@ -1035,7 +1073,7 @@ func BuildDashboardMetrics(sessionsDirectory string) (*DashboardMetrics, error)
 BuildDashboardMetrics delegates to the corresponding core package operation.
 
 <a name="GenerateDashboardMetrics"></a>
-### func [GenerateDashboardMetrics](<https://github.com/mwiater/induction/blob/main/induction.go#L525>)
+### func [GenerateDashboardMetrics](<https://github.com/mwiater/induction/blob/main/induction.go#L558>)
 
 ```go
 func GenerateDashboardMetrics(options DashboardGenerateOptions) (*DashboardMetrics, error)
@@ -1044,7 +1082,7 @@ func GenerateDashboardMetrics(options DashboardGenerateOptions) (*DashboardMetri
 GenerateDashboardMetrics delegates to the corresponding core package operation.
 
 <a name="DashboardModelData"></a>
-## type [DashboardModelData](<https://github.com/mwiater/induction/blob/main/induction.go#L122>)
+## type [DashboardModelData](<https://github.com/mwiater/induction/blob/main/induction.go#L147>)
 
 DashboardModelData is the public API alias for the corresponding core type.
 
@@ -1053,7 +1091,7 @@ type DashboardModelData = core.DashboardModelData
 ```
 
 <a name="DashboardPerformance"></a>
-## type [DashboardPerformance](<https://github.com/mwiater/induction/blob/main/induction.go#L125>)
+## type [DashboardPerformance](<https://github.com/mwiater/induction/blob/main/induction.go#L150>)
 
 DashboardPerformance is the public API alias for the corresponding core type.
 
@@ -1062,7 +1100,7 @@ type DashboardPerformance = core.DashboardPerformance
 ```
 
 <a name="DashboardResponse"></a>
-## type [DashboardResponse](<https://github.com/mwiater/induction/blob/main/induction.go#L128>)
+## type [DashboardResponse](<https://github.com/mwiater/induction/blob/main/induction.go#L153>)
 
 DashboardResponse is the public API alias for the corresponding core type.
 
@@ -1071,7 +1109,7 @@ type DashboardResponse = core.DashboardResponse
 ```
 
 <a name="DashboardRuntime"></a>
-## type [DashboardRuntime](<https://github.com/mwiater/induction/blob/main/induction.go#L131>)
+## type [DashboardRuntime](<https://github.com/mwiater/induction/blob/main/induction.go#L156>)
 
 DashboardRuntime is the public API alias for the corresponding core type.
 
@@ -1080,7 +1118,7 @@ type DashboardRuntime = core.DashboardRuntime
 ```
 
 <a name="DashboardRuntimeConfig"></a>
-## type [DashboardRuntimeConfig](<https://github.com/mwiater/induction/blob/main/induction.go#L134>)
+## type [DashboardRuntimeConfig](<https://github.com/mwiater/induction/blob/main/induction.go#L159>)
 
 DashboardRuntimeConfig is the public API alias for the corresponding core type.
 
@@ -1089,7 +1127,7 @@ type DashboardRuntimeConfig = core.DashboardRuntimeConfig
 ```
 
 <a name="DashboardSessionProvenance"></a>
-## type [DashboardSessionProvenance](<https://github.com/mwiater/induction/blob/main/induction.go#L137>)
+## type [DashboardSessionProvenance](<https://github.com/mwiater/induction/blob/main/induction.go#L162>)
 
 DashboardSessionProvenance is the public API alias for the corresponding core type.
 
@@ -1098,7 +1136,7 @@ type DashboardSessionProvenance = core.DashboardSessionProvenance
 ```
 
 <a name="DashboardSnapshotObservation"></a>
-## type [DashboardSnapshotObservation](<https://github.com/mwiater/induction/blob/main/induction.go#L140>)
+## type [DashboardSnapshotObservation](<https://github.com/mwiater/induction/blob/main/induction.go#L165>)
 
 DashboardSnapshotObservation is the public API alias for the corresponding core type.
 
@@ -1107,7 +1145,7 @@ type DashboardSnapshotObservation = core.DashboardSnapshotObservation
 ```
 
 <a name="DashboardSource"></a>
-## type [DashboardSource](<https://github.com/mwiater/induction/blob/main/induction.go#L143>)
+## type [DashboardSource](<https://github.com/mwiater/induction/blob/main/induction.go#L168>)
 
 DashboardSource is the public API alias for the corresponding core type.
 
@@ -1116,7 +1154,7 @@ type DashboardSource = core.DashboardSource
 ```
 
 <a name="DashboardSpeculative"></a>
-## type [DashboardSpeculative](<https://github.com/mwiater/induction/blob/main/induction.go#L146>)
+## type [DashboardSpeculative](<https://github.com/mwiater/induction/blob/main/induction.go#L171>)
 
 DashboardSpeculative is the public API alias for the corresponding core type.
 
@@ -1125,7 +1163,7 @@ type DashboardSpeculative = core.DashboardSpeculative
 ```
 
 <a name="DashboardTokens"></a>
-## type [DashboardTokens](<https://github.com/mwiater/induction/blob/main/induction.go#L149>)
+## type [DashboardTokens](<https://github.com/mwiater/induction/blob/main/induction.go#L174>)
 
 DashboardTokens is the public API alias for the corresponding core type.
 
@@ -1134,7 +1172,7 @@ type DashboardTokens = core.DashboardTokens
 ```
 
 <a name="DashboardToolUsage"></a>
-## type [DashboardToolUsage](<https://github.com/mwiater/induction/blob/main/induction.go#L152>)
+## type [DashboardToolUsage](<https://github.com/mwiater/induction/blob/main/induction.go#L177>)
 
 DashboardToolUsage is the public API alias for the corresponding core type.
 
@@ -1143,7 +1181,7 @@ type DashboardToolUsage = core.DashboardToolUsage
 ```
 
 <a name="DecisionCandidateResult"></a>
-## type [DecisionCandidateResult](<https://github.com/mwiater/induction/blob/main/induction.go#L155>)
+## type [DecisionCandidateResult](<https://github.com/mwiater/induction/blob/main/induction.go#L180>)
 
 DecisionCandidateResult is the public API alias for the corresponding core type.
 
@@ -1152,7 +1190,7 @@ type DecisionCandidateResult = core.DecisionCandidateResult
 ```
 
 <a name="DecisionConfig"></a>
-## type [DecisionConfig](<https://github.com/mwiater/induction/blob/main/induction.go#L158>)
+## type [DecisionConfig](<https://github.com/mwiater/induction/blob/main/induction.go#L183>)
 
 DecisionConfig is the public API alias for the corresponding core type.
 
@@ -1161,7 +1199,7 @@ type DecisionConfig = core.DecisionConfig
 ```
 
 <a name="DecisionResult"></a>
-## type [DecisionResult](<https://github.com/mwiater/induction/blob/main/induction.go#L161>)
+## type [DecisionResult](<https://github.com/mwiater/induction/blob/main/induction.go#L186>)
 
 DecisionResult is the public API alias for the corresponding core type.
 
@@ -1170,7 +1208,7 @@ type DecisionResult = core.DecisionResult
 ```
 
 <a name="DownloadedResource"></a>
-## type [DownloadedResource](<https://github.com/mwiater/induction/blob/main/induction.go#L164>)
+## type [DownloadedResource](<https://github.com/mwiater/induction/blob/main/induction.go#L189>)
 
 DownloadedResource is the public API alias for the corresponding core type.
 
@@ -1179,7 +1217,7 @@ type DownloadedResource = core.DownloadedResource
 ```
 
 <a name="FetchRemoteSource"></a>
-### func [FetchRemoteSource](<https://github.com/mwiater/induction/blob/main/induction.go#L515>)
+### func [FetchRemoteSource](<https://github.com/mwiater/induction/blob/main/induction.go#L548>)
 
 ```go
 func FetchRemoteSource(source string, maxBytes int64) (*DownloadedResource, error)
@@ -1188,7 +1226,7 @@ func FetchRemoteSource(source string, maxBytes int64) (*DownloadedResource, erro
 FetchRemoteSource delegates to the corresponding core package operation.
 
 <a name="Duration"></a>
-## type [Duration](<https://github.com/mwiater/induction/blob/main/induction.go#L167>)
+## type [Duration](<https://github.com/mwiater/induction/blob/main/induction.go#L192>)
 
 Duration is the public API alias for the corresponding core type.
 
@@ -1197,7 +1235,7 @@ type Duration = core.Duration
 ```
 
 <a name="FailedSession"></a>
-## type [FailedSession](<https://github.com/mwiater/induction/blob/main/induction.go#L350>)
+## type [FailedSession](<https://github.com/mwiater/induction/blob/main/induction.go#L375>)
 
 FailedSession describes a persisted session with a recorded failure.
 
@@ -1206,7 +1244,7 @@ type FailedSession = core.FailedSession
 ```
 
 <a name="ListFailedSessions"></a>
-### func [ListFailedSessions](<https://github.com/mwiater/induction/blob/main/induction.go#L497>)
+### func [ListFailedSessions](<https://github.com/mwiater/induction/blob/main/induction.go#L530>)
 
 ```go
 func ListFailedSessions(directory string) ([]FailedSession, error)
@@ -1215,7 +1253,7 @@ func ListFailedSessions(directory string) ([]FailedSession, error)
 ListFailedSessions delegates to the corresponding core package operation.
 
 <a name="FileContentPart"></a>
-## type [FileContentPart](<https://github.com/mwiater/induction/blob/main/induction.go#L170>)
+## type [FileContentPart](<https://github.com/mwiater/induction/blob/main/induction.go#L195>)
 
 FileContentPart is the public API alias for the corresponding core type.
 
@@ -1224,7 +1262,7 @@ type FileContentPart = core.FileContentPart
 ```
 
 <a name="IconSet"></a>
-## type [IconSet](<https://github.com/mwiater/induction/blob/main/induction.go#L173>)
+## type [IconSet](<https://github.com/mwiater/induction/blob/main/induction.go#L198>)
 
 IconSet is the public API alias for the corresponding core type.
 
@@ -1233,7 +1271,7 @@ type IconSet = core.IconSet
 ```
 
 <a name="ImageData"></a>
-## type [ImageData](<https://github.com/mwiater/induction/blob/main/induction.go#L176>)
+## type [ImageData](<https://github.com/mwiater/induction/blob/main/induction.go#L201>)
 
 ImageData is the public API alias for the corresponding core type.
 
@@ -1242,7 +1280,7 @@ type ImageData = core.ImageData
 ```
 
 <a name="ImageURLPart"></a>
-## type [ImageURLPart](<https://github.com/mwiater/induction/blob/main/induction.go#L179>)
+## type [ImageURLPart](<https://github.com/mwiater/induction/blob/main/induction.go#L204>)
 
 ImageURLPart is the public API alias for the corresponding core type.
 
@@ -1251,7 +1289,7 @@ type ImageURLPart = core.ImageURLPart
 ```
 
 <a name="InferenceChoice"></a>
-## type [InferenceChoice](<https://github.com/mwiater/induction/blob/main/induction.go#L182>)
+## type [InferenceChoice](<https://github.com/mwiater/induction/blob/main/induction.go#L207>)
 
 InferenceChoice is the public API alias for the corresponding core type.
 
@@ -1260,7 +1298,7 @@ type InferenceChoice = core.InferenceChoice
 ```
 
 <a name="InferenceDataPurgeResult"></a>
-## type [InferenceDataPurgeResult](<https://github.com/mwiater/induction/blob/main/induction.go#L185>)
+## type [InferenceDataPurgeResult](<https://github.com/mwiater/induction/blob/main/induction.go#L210>)
 
 InferenceDataPurgeResult is the public API alias for the corresponding core type.
 
@@ -1269,7 +1307,7 @@ type InferenceDataPurgeResult = core.InferenceDataPurgeResult
 ```
 
 <a name="PurgeInferenceData"></a>
-### func [PurgeInferenceData](<https://github.com/mwiater/induction/blob/main/induction.go#L650>)
+### func [PurgeInferenceData](<https://github.com/mwiater/induction/blob/main/induction.go#L688>)
 
 ```go
 func PurgeInferenceData() (InferenceDataPurgeResult, error)
@@ -1278,7 +1316,7 @@ func PurgeInferenceData() (InferenceDataPurgeResult, error)
 PurgeInferenceData delegates to the corresponding core package operation.
 
 <a name="InferenceFunctionCall"></a>
-## type [InferenceFunctionCall](<https://github.com/mwiater/induction/blob/main/induction.go#L188>)
+## type [InferenceFunctionCall](<https://github.com/mwiater/induction/blob/main/induction.go#L213>)
 
 InferenceFunctionCall is the public API alias for the corresponding core type.
 
@@ -1287,7 +1325,7 @@ type InferenceFunctionCall = core.InferenceFunctionCall
 ```
 
 <a name="InferenceResponse"></a>
-## type [InferenceResponse](<https://github.com/mwiater/induction/blob/main/induction.go#L191>)
+## type [InferenceResponse](<https://github.com/mwiater/induction/blob/main/induction.go#L216>)
 
 InferenceResponse is the public API alias for the corresponding core type.
 
@@ -1296,7 +1334,7 @@ type InferenceResponse = core.InferenceResponse
 ```
 
 <a name="Infer"></a>
-### func [Infer](<https://github.com/mwiater/induction/blob/main/induction.go#L545>)
+### func [Infer](<https://github.com/mwiater/induction/blob/main/induction.go#L578>)
 
 ```go
 func Infer(ctx context.Context, req *ChatRequest, options ...ClientOption) (*InferenceResponse, error)
@@ -1305,7 +1343,7 @@ func Infer(ctx context.Context, req *ChatRequest, options ...ClientOption) (*Inf
 Infer delegates to the corresponding core package operation.
 
 <a name="InferMCP"></a>
-### func [InferMCP](<https://github.com/mwiater/induction/blob/main/induction.go#L560>)
+### func [InferMCP](<https://github.com/mwiater/induction/blob/main/induction.go#L593>)
 
 ```go
 func InferMCP(ctx context.Context, req *ChatRequest, options ...ClientOption) (*InferenceResponse, error)
@@ -1314,7 +1352,7 @@ func InferMCP(ctx context.Context, req *ChatRequest, options ...ClientOption) (*
 InferMCP delegates to the corresponding core package operation.
 
 <a name="InferMCPWithApproval"></a>
-### func [InferMCPWithApproval](<https://github.com/mwiater/induction/blob/main/induction.go#L590>)
+### func [InferMCPWithApproval](<https://github.com/mwiater/induction/blob/main/induction.go#L623>)
 
 ```go
 func InferMCPWithApproval(ctx context.Context, req *ChatRequest, approve MCPApprovalFunc, options ...ClientOption) (*InferenceResponse, error)
@@ -1323,7 +1361,7 @@ func InferMCPWithApproval(ctx context.Context, req *ChatRequest, approve MCPAppr
 InferMCPWithApproval delegates to the corresponding core package operation.
 
 <a name="InferenceResponseMessage"></a>
-## type [InferenceResponseMessage](<https://github.com/mwiater/induction/blob/main/induction.go#L194>)
+## type [InferenceResponseMessage](<https://github.com/mwiater/induction/blob/main/induction.go#L219>)
 
 InferenceResponseMessage is the public API alias for the corresponding core type.
 
@@ -1332,7 +1370,7 @@ type InferenceResponseMessage = core.InferenceResponseMessage
 ```
 
 <a name="InferenceStreamChoice"></a>
-## type [InferenceStreamChoice](<https://github.com/mwiater/induction/blob/main/induction.go#L197>)
+## type [InferenceStreamChoice](<https://github.com/mwiater/induction/blob/main/induction.go#L222>)
 
 InferenceStreamChoice is the public API alias for the corresponding core type.
 
@@ -1341,7 +1379,7 @@ type InferenceStreamChoice = core.InferenceStreamChoice
 ```
 
 <a name="InferenceStreamChunk"></a>
-## type [InferenceStreamChunk](<https://github.com/mwiater/induction/blob/main/induction.go#L200>)
+## type [InferenceStreamChunk](<https://github.com/mwiater/induction/blob/main/induction.go#L225>)
 
 InferenceStreamChunk is the public API alias for the corresponding core type.
 
@@ -1350,7 +1388,7 @@ type InferenceStreamChunk = core.InferenceStreamChunk
 ```
 
 <a name="InferenceStreamDelta"></a>
-## type [InferenceStreamDelta](<https://github.com/mwiater/induction/blob/main/induction.go#L203>)
+## type [InferenceStreamDelta](<https://github.com/mwiater/induction/blob/main/induction.go#L228>)
 
 InferenceStreamDelta is the public API alias for the corresponding core type.
 
@@ -1359,7 +1397,7 @@ type InferenceStreamDelta = core.InferenceStreamDelta
 ```
 
 <a name="InferenceStreamToolCall"></a>
-## type [InferenceStreamToolCall](<https://github.com/mwiater/induction/blob/main/induction.go#L206>)
+## type [InferenceStreamToolCall](<https://github.com/mwiater/induction/blob/main/induction.go#L231>)
 
 InferenceStreamToolCall is the public API alias for the corresponding core type.
 
@@ -1368,7 +1406,7 @@ type InferenceStreamToolCall = core.InferenceStreamToolCall
 ```
 
 <a name="InferenceToolCall"></a>
-## type [InferenceToolCall](<https://github.com/mwiater/induction/blob/main/induction.go#L209>)
+## type [InferenceToolCall](<https://github.com/mwiater/induction/blob/main/induction.go#L234>)
 
 InferenceToolCall is the public API alias for the corresponding core type.
 
@@ -1377,7 +1415,7 @@ type InferenceToolCall = core.InferenceToolCall
 ```
 
 <a name="InferenceUsage"></a>
-## type [InferenceUsage](<https://github.com/mwiater/induction/blob/main/induction.go#L212>)
+## type [InferenceUsage](<https://github.com/mwiater/induction/blob/main/induction.go#L237>)
 
 InferenceUsage is the public API alias for the corresponding core type.
 
@@ -1386,7 +1424,7 @@ type InferenceUsage = core.InferenceUsage
 ```
 
 <a name="InputSet"></a>
-## type [InputSet](<https://github.com/mwiater/induction/blob/main/induction.go#L215>)
+## type [InputSet](<https://github.com/mwiater/induction/blob/main/induction.go#L240>)
 
 InputSet is the public API alias for the corresponding core type.
 
@@ -1395,7 +1433,7 @@ type InputSet = core.InputSet
 ```
 
 <a name="Interaction"></a>
-## type [Interaction](<https://github.com/mwiater/induction/blob/main/induction.go#L218>)
+## type [Interaction](<https://github.com/mwiater/induction/blob/main/induction.go#L243>)
 
 Interaction is the public API alias for the corresponding core type.
 
@@ -1404,7 +1442,7 @@ type Interaction = core.Interaction
 ```
 
 <a name="Chat"></a>
-### func [Chat](<https://github.com/mwiater/induction/blob/main/induction.go#L477>)
+### func [Chat](<https://github.com/mwiater/induction/blob/main/induction.go#L510>)
 
 ```go
 func Chat(ctx context.Context, endpoint string, req *ChatRequest, options ...ClientOption) (*Interaction, error)
@@ -1413,7 +1451,7 @@ func Chat(ctx context.Context, endpoint string, req *ChatRequest, options ...Cli
 Chat delegates to the corresponding core package operation.
 
 <a name="Complete"></a>
-### func [Complete](<https://github.com/mwiater/induction/blob/main/induction.go#L505>)
+### func [Complete](<https://github.com/mwiater/induction/blob/main/induction.go#L538>)
 
 ```go
 func Complete(ctx context.Context, endpoint string, req *ChatRequest, options ...ClientOption) (*Interaction, error)
@@ -1422,7 +1460,7 @@ func Complete(ctx context.Context, endpoint string, req *ChatRequest, options ..
 Complete delegates to the corresponding core package operation.
 
 <a name="StreamChat"></a>
-### func [StreamChat](<https://github.com/mwiater/induction/blob/main/induction.go#L688>)
+### func [StreamChat](<https://github.com/mwiater/induction/blob/main/induction.go#L726>)
 
 ```go
 func StreamChat(ctx context.Context, endpoint string, req *ChatRequest, out io.Writer, options ...ClientOption) (*Interaction, error)
@@ -1431,7 +1469,7 @@ func StreamChat(ctx context.Context, endpoint string, req *ChatRequest, out io.W
 StreamChat delegates to the corresponding core package operation.
 
 <a name="StreamComplete"></a>
-### func [StreamComplete](<https://github.com/mwiater/induction/blob/main/induction.go#L693>)
+### func [StreamComplete](<https://github.com/mwiater/induction/blob/main/induction.go#L731>)
 
 ```go
 func StreamComplete(ctx context.Context, endpoint string, req *ChatRequest, out io.Writer, options ...ClientOption) (*Interaction, error)
@@ -1440,7 +1478,7 @@ func StreamComplete(ctx context.Context, endpoint string, req *ChatRequest, out 
 StreamComplete delegates to the corresponding core package operation.
 
 <a name="LogConfig"></a>
-## type [LogConfig](<https://github.com/mwiater/induction/blob/main/induction.go#L221>)
+## type [LogConfig](<https://github.com/mwiater/induction/blob/main/induction.go#L246>)
 
 LogConfig is the public API alias for the corresponding core type.
 
@@ -1449,7 +1487,7 @@ type LogConfig = core.LogConfig
 ```
 
 <a name="Logger"></a>
-## type [Logger](<https://github.com/mwiater/induction/blob/main/induction.go#L224>)
+## type [Logger](<https://github.com/mwiater/induction/blob/main/induction.go#L249>)
 
 Logger is the public API alias for the corresponding core type.
 
@@ -1458,7 +1496,7 @@ type Logger = core.Logger
 ```
 
 <a name="NewConfiguredLogger"></a>
-### func [NewConfiguredLogger](<https://github.com/mwiater/induction/blob/main/induction.go#L647>)
+### func [NewConfiguredLogger](<https://github.com/mwiater/induction/blob/main/induction.go#L685>)
 
 ```go
 func NewConfiguredLogger(config LogConfig) Logger
@@ -1467,7 +1505,7 @@ func NewConfiguredLogger(config LogConfig) Logger
 NewConfiguredLogger delegates to the corresponding core package operation.
 
 <a name="MCPApprovalFunc"></a>
-## type [MCPApprovalFunc](<https://github.com/mwiater/induction/blob/main/induction.go#L227>)
+## type [MCPApprovalFunc](<https://github.com/mwiater/induction/blob/main/induction.go#L252>)
 
 MCPApprovalFunc is the public API alias for the corresponding core type.
 
@@ -1476,7 +1514,7 @@ type MCPApprovalFunc = core.MCPApprovalFunc
 ```
 
 <a name="MCPServerConfig"></a>
-## type [MCPServerConfig](<https://github.com/mwiater/induction/blob/main/induction.go#L230>)
+## type [MCPServerConfig](<https://github.com/mwiater/induction/blob/main/induction.go#L255>)
 
 MCPServerConfig is the public API alias for the corresponding core type.
 
@@ -1485,7 +1523,7 @@ type MCPServerConfig = core.MCPServerConfig
 ```
 
 <a name="MCPTool"></a>
-## type [MCPTool](<https://github.com/mwiater/induction/blob/main/induction.go#L233>)
+## type [MCPTool](<https://github.com/mwiater/induction/blob/main/induction.go#L258>)
 
 MCPTool is the public API alias for the corresponding core type.
 
@@ -1494,7 +1532,7 @@ type MCPTool = core.MCPTool
 ```
 
 <a name="Message"></a>
-## type [Message](<https://github.com/mwiater/induction/blob/main/induction.go#L236>)
+## type [Message](<https://github.com/mwiater/induction/blob/main/induction.go#L261>)
 
 Message is the public API alias for the corresponding core type.
 
@@ -1503,7 +1541,7 @@ type Message = core.Message
 ```
 
 <a name="MetricsData"></a>
-## type [MetricsData](<https://github.com/mwiater/induction/blob/main/induction.go#L239>)
+## type [MetricsData](<https://github.com/mwiater/induction/blob/main/induction.go#L264>)
 
 MetricsData is the public API alias for the corresponding core type.
 
@@ -1512,7 +1550,7 @@ type MetricsData = core.MetricsData
 ```
 
 <a name="ModelCapabilities"></a>
-## type [ModelCapabilities](<https://github.com/mwiater/induction/blob/main/induction.go#L242>)
+## type [ModelCapabilities](<https://github.com/mwiater/induction/blob/main/induction.go#L267>)
 
 ModelCapabilities is the public API alias for the corresponding core type.
 
@@ -1521,7 +1559,7 @@ type ModelCapabilities = core.ModelCapabilities
 ```
 
 <a name="ModelCatalogEntry"></a>
-## type [ModelCatalogEntry](<https://github.com/mwiater/induction/blob/main/induction.go#L245>)
+## type [ModelCatalogEntry](<https://github.com/mwiater/induction/blob/main/induction.go#L270>)
 
 ModelCatalogEntry is the public API alias for the corresponding core type.
 
@@ -1529,8 +1567,80 @@ ModelCatalogEntry is the public API alias for the corresponding core type.
 type ModelCatalogEntry = core.ModelCatalogEntry
 ```
 
+<a name="ModelFit"></a>
+## type [ModelFit](<https://github.com/mwiater/induction/blob/main/induction.go#L85>)
+
+ModelFit is the persisted historical model\-fit index.
+
+```go
+type ModelFit = core.ModelFit
+```
+
+<a name="BuildModelFit"></a>
+### func [BuildModelFit](<https://github.com/mwiater/induction/blob/main/induction.go#L505>)
+
+```go
+func BuildModelFit(options ModelFitOptions) (*ModelFit, error)
+```
+
+BuildModelFit scans persisted sessions and writes a historical model\-fit index.
+
+<a name="ModelFitCandidate"></a>
+## type [ModelFitCandidate](<https://github.com/mwiater/induction/blob/main/induction.go#L89>)
+
+
+
+```go
+type ModelFitCandidate = core.ModelFitCandidate
+```
+
+<a name="ModelFitOptions"></a>
+## type [ModelFitOptions](<https://github.com/mwiater/induction/blob/main/induction.go#L81>)
+
+ModelFitOptions controls historical model\-fit generation.
+
+```go
+type ModelFitOptions = core.ModelFitOptions
+```
+
+<a name="ModelFitProgress"></a>
+## type [ModelFitProgress](<https://github.com/mwiater/induction/blob/main/induction.go#L82>)
+
+
+
+```go
+type ModelFitProgress = core.ModelFitProgress
+```
+
+<a name="ModelFitShape"></a>
+## type [ModelFitShape](<https://github.com/mwiater/induction/blob/main/induction.go#L88>)
+
+
+
+```go
+type ModelFitShape = core.ModelFitShape
+```
+
+<a name="ModelFitSource"></a>
+## type [ModelFitSource](<https://github.com/mwiater/induction/blob/main/induction.go#L86>)
+
+
+
+```go
+type ModelFitSource = core.ModelFitSource
+```
+
+<a name="ModelFitStatistics"></a>
+## type [ModelFitStatistics](<https://github.com/mwiater/induction/blob/main/induction.go#L87>)
+
+
+
+```go
+type ModelFitStatistics = core.ModelFitStatistics
+```
+
 <a name="ModelInspection"></a>
-## type [ModelInspection](<https://github.com/mwiater/induction/blob/main/induction.go#L248>)
+## type [ModelInspection](<https://github.com/mwiater/induction/blob/main/induction.go#L273>)
 
 ModelInspection is the public API alias for the corresponding core type.
 
@@ -1539,7 +1649,7 @@ type ModelInspection = core.ModelInspection
 ```
 
 <a name="ModelLifecycleEvent"></a>
-## type [ModelLifecycleEvent](<https://github.com/mwiater/induction/blob/main/induction.go#L251>)
+## type [ModelLifecycleEvent](<https://github.com/mwiater/induction/blob/main/induction.go#L276>)
 
 ModelLifecycleEvent is the public API alias for the corresponding core type.
 
@@ -1548,7 +1658,7 @@ type ModelLifecycleEvent = core.ModelLifecycleEvent
 ```
 
 <a name="ModelLoadProgress"></a>
-## type [ModelLoadProgress](<https://github.com/mwiater/induction/blob/main/induction.go#L254>)
+## type [ModelLoadProgress](<https://github.com/mwiater/induction/blob/main/induction.go#L279>)
 
 ModelLoadProgress is the public API alias for the corresponding core type.
 
@@ -1557,7 +1667,7 @@ type ModelLoadProgress = core.ModelLoadProgress
 ```
 
 <a name="ModelManagerConfig"></a>
-## type [ModelManagerConfig](<https://github.com/mwiater/induction/blob/main/induction.go#L257>)
+## type [ModelManagerConfig](<https://github.com/mwiater/induction/blob/main/induction.go#L282>)
 
 ModelManagerConfig is the public API alias for the corresponding core type.
 
@@ -1566,7 +1676,7 @@ type ModelManagerConfig = core.ModelManagerConfig
 ```
 
 <a name="ModelRuntimeConfig"></a>
-## type [ModelRuntimeConfig](<https://github.com/mwiater/induction/blob/main/induction.go#L260>)
+## type [ModelRuntimeConfig](<https://github.com/mwiater/induction/blob/main/induction.go#L285>)
 
 ModelRuntimeConfig is the public API alias for the corresponding core type.
 
@@ -1575,7 +1685,7 @@ type ModelRuntimeConfig = core.ModelRuntimeConfig
 ```
 
 <a name="ModelRuntimeError"></a>
-## type [ModelRuntimeError](<https://github.com/mwiater/induction/blob/main/induction.go#L263>)
+## type [ModelRuntimeError](<https://github.com/mwiater/induction/blob/main/induction.go#L288>)
 
 ModelRuntimeError is the public API alias for the corresponding core type.
 
@@ -1584,7 +1694,7 @@ type ModelRuntimeError = core.ModelRuntimeError
 ```
 
 <a name="ModelRuntimeState"></a>
-## type [ModelRuntimeState](<https://github.com/mwiater/induction/blob/main/induction.go#L266>)
+## type [ModelRuntimeState](<https://github.com/mwiater/induction/blob/main/induction.go#L291>)
 
 ModelRuntimeState is the public API alias for the corresponding core type.
 
@@ -1593,7 +1703,7 @@ type ModelRuntimeState = core.ModelRuntimeState
 ```
 
 <a name="ModelSnapshot"></a>
-## type [ModelSnapshot](<https://github.com/mwiater/induction/blob/main/induction.go#L269>)
+## type [ModelSnapshot](<https://github.com/mwiater/induction/blob/main/induction.go#L294>)
 
 ModelSnapshot is the public API alias for the corresponding core type.
 
@@ -1602,7 +1712,7 @@ type ModelSnapshot = core.ModelSnapshot
 ```
 
 <a name="GenerateSnapshot"></a>
-### func [GenerateSnapshot](<https://github.com/mwiater/induction/blob/main/induction.go#L530>)
+### func [GenerateSnapshot](<https://github.com/mwiater/induction/blob/main/induction.go#L563>)
 
 ```go
 func GenerateSnapshot(ctx context.Context, endpoint string, req *ChatRequest, options ...ClientOption) (*ModelSnapshot, error)
@@ -1611,7 +1721,7 @@ func GenerateSnapshot(ctx context.Context, endpoint string, req *ChatRequest, op
 GenerateSnapshot delegates to the corresponding core package operation.
 
 <a name="Pipeline"></a>
-## type [Pipeline](<https://github.com/mwiater/induction/blob/main/induction.go#L272>)
+## type [Pipeline](<https://github.com/mwiater/induction/blob/main/induction.go#L297>)
 
 Pipeline is the public API alias for the corresponding core type.
 
@@ -1620,7 +1730,7 @@ type Pipeline = core.Pipeline
 ```
 
 <a name="LoadPipeline"></a>
-### func [LoadPipeline](<https://github.com/mwiater/induction/blob/main/induction.go#L634>)
+### func [LoadPipeline](<https://github.com/mwiater/induction/blob/main/induction.go#L667>)
 
 ```go
 func LoadPipeline(path string) (*Pipeline, error)
@@ -1628,8 +1738,17 @@ func LoadPipeline(path string) (*Pipeline, error)
 
 LoadPipeline delegates to the corresponding core package operation.
 
+<a name="LoadPipelineWithConfig"></a>
+### func [LoadPipelineWithConfig](<https://github.com/mwiater/induction/blob/main/induction.go#L670>)
+
+```go
+func LoadPipelineWithConfig(path string, config *Config) (*Pipeline, error)
+```
+
+LoadPipelineWithConfig loads a pipeline using the supplied global settings.
+
 <a name="PipelineArtifact"></a>
-## type [PipelineArtifact](<https://github.com/mwiater/induction/blob/main/induction.go#L275>)
+## type [PipelineArtifact](<https://github.com/mwiater/induction/blob/main/induction.go#L300>)
 
 PipelineArtifact is the public API alias for the corresponding core type.
 
@@ -1638,7 +1757,7 @@ type PipelineArtifact = core.PipelineArtifact
 ```
 
 <a name="PipelineItemResult"></a>
-## type [PipelineItemResult](<https://github.com/mwiater/induction/blob/main/induction.go#L278>)
+## type [PipelineItemResult](<https://github.com/mwiater/induction/blob/main/induction.go#L303>)
 
 PipelineItemResult is the public API alias for the corresponding core type.
 
@@ -1647,7 +1766,7 @@ type PipelineItemResult = core.PipelineItemResult
 ```
 
 <a name="RunPipelineItem"></a>
-### func [RunPipelineItem](<https://github.com/mwiater/induction/blob/main/induction.go#L678>)
+### func [RunPipelineItem](<https://github.com/mwiater/induction/blob/main/induction.go#L716>)
 
 ```go
 func RunPipelineItem(ctx context.Context, client *Client, pipeline *Pipeline, input InputSet) (*PipelineItemResult, error)
@@ -1656,7 +1775,7 @@ func RunPipelineItem(ctx context.Context, client *Client, pipeline *Pipeline, in
 RunPipelineItem delegates to the corresponding core package operation.
 
 <a name="RunPipelineItemWithObserver"></a>
-### func [RunPipelineItemWithObserver](<https://github.com/mwiater/induction/blob/main/induction.go#L683>)
+### func [RunPipelineItemWithObserver](<https://github.com/mwiater/induction/blob/main/induction.go#L721>)
 
 ```go
 func RunPipelineItemWithObserver(ctx context.Context, client *Client, pipeline *Pipeline, input InputSet, observer PipelineStepObserver) (*PipelineItemResult, error)
@@ -1665,7 +1784,7 @@ func RunPipelineItemWithObserver(ctx context.Context, client *Client, pipeline *
 RunPipelineItemWithObserver delegates to the corresponding core package operation.
 
 <a name="PipelineParameters"></a>
-## type [PipelineParameters](<https://github.com/mwiater/induction/blob/main/induction.go#L281>)
+## type [PipelineParameters](<https://github.com/mwiater/induction/blob/main/induction.go#L306>)
 
 PipelineParameters is the public API alias for the corresponding core type.
 
@@ -1674,7 +1793,7 @@ type PipelineParameters = core.PipelineParameters
 ```
 
 <a name="PipelineQuality"></a>
-## type [PipelineQuality](<https://github.com/mwiater/induction/blob/main/induction.go#L284>)
+## type [PipelineQuality](<https://github.com/mwiater/induction/blob/main/induction.go#L309>)
 
 PipelineQuality is the public API alias for the corresponding core type.
 
@@ -1683,7 +1802,7 @@ type PipelineQuality = core.PipelineQuality
 ```
 
 <a name="PipelineQualityGate"></a>
-## type [PipelineQualityGate](<https://github.com/mwiater/induction/blob/main/induction.go#L287>)
+## type [PipelineQualityGate](<https://github.com/mwiater/induction/blob/main/induction.go#L312>)
 
 PipelineQualityGate is the public API alias for the corresponding core type.
 
@@ -1692,7 +1811,7 @@ type PipelineQualityGate = core.PipelineQualityGate
 ```
 
 <a name="PipelineRetry"></a>
-## type [PipelineRetry](<https://github.com/mwiater/induction/blob/main/induction.go#L290>)
+## type [PipelineRetry](<https://github.com/mwiater/induction/blob/main/induction.go#L315>)
 
 PipelineRetry is the public API alias for the corresponding core type.
 
@@ -1701,7 +1820,7 @@ type PipelineRetry = core.PipelineRetry
 ```
 
 <a name="PipelineStep"></a>
-## type [PipelineStep](<https://github.com/mwiater/induction/blob/main/induction.go#L293>)
+## type [PipelineStep](<https://github.com/mwiater/induction/blob/main/induction.go#L318>)
 
 PipelineStep is the public API alias for the corresponding core type.
 
@@ -1710,7 +1829,7 @@ type PipelineStep = core.PipelineStep
 ```
 
 <a name="PipelineStepEvent"></a>
-## type [PipelineStepEvent](<https://github.com/mwiater/induction/blob/main/induction.go#L296>)
+## type [PipelineStepEvent](<https://github.com/mwiater/induction/blob/main/induction.go#L321>)
 
 PipelineStepEvent is the public API alias for the corresponding core type.
 
@@ -1719,7 +1838,7 @@ type PipelineStepEvent = core.PipelineStepEvent
 ```
 
 <a name="PipelineStepObserver"></a>
-## type [PipelineStepObserver](<https://github.com/mwiater/induction/blob/main/induction.go#L299>)
+## type [PipelineStepObserver](<https://github.com/mwiater/induction/blob/main/induction.go#L324>)
 
 PipelineStepObserver is the public API alias for the corresponding core type.
 
@@ -1728,7 +1847,7 @@ type PipelineStepObserver = core.PipelineStepObserver
 ```
 
 <a name="PipelineValidation"></a>
-## type [PipelineValidation](<https://github.com/mwiater/induction/blob/main/induction.go#L302>)
+## type [PipelineValidation](<https://github.com/mwiater/induction/blob/main/induction.go#L327>)
 
 PipelineValidation is the public API alias for the corresponding core type.
 
@@ -1737,7 +1856,7 @@ type PipelineValidation = core.PipelineValidation
 ```
 
 <a name="PipelineValidationIssue"></a>
-## type [PipelineValidationIssue](<https://github.com/mwiater/induction/blob/main/induction.go#L305>)
+## type [PipelineValidationIssue](<https://github.com/mwiater/induction/blob/main/induction.go#L330>)
 
 PipelineValidationIssue is the public API alias for the corresponding core type.
 
@@ -1746,7 +1865,7 @@ type PipelineValidationIssue = core.PipelineValidationIssue
 ```
 
 <a name="PipelineValidationRule"></a>
-## type [PipelineValidationRule](<https://github.com/mwiater/induction/blob/main/induction.go#L308>)
+## type [PipelineValidationRule](<https://github.com/mwiater/induction/blob/main/induction.go#L333>)
 
 PipelineValidationRule is the public API alias for the corresponding core type.
 
@@ -1755,7 +1874,7 @@ type PipelineValidationRule = core.PipelineValidationRule
 ```
 
 <a name="PropsData"></a>
-## type [PropsData](<https://github.com/mwiater/induction/blob/main/induction.go#L311>)
+## type [PropsData](<https://github.com/mwiater/induction/blob/main/induction.go#L336>)
 
 PropsData is the public API alias for the corresponding core type.
 
@@ -1764,7 +1883,7 @@ type PropsData = core.PropsData
 ```
 
 <a name="ReasoningConfig"></a>
-## type [ReasoningConfig](<https://github.com/mwiater/induction/blob/main/induction.go#L314>)
+## type [ReasoningConfig](<https://github.com/mwiater/induction/blob/main/induction.go#L339>)
 
 ReasoningConfig is the public API alias for the corresponding core type.
 
@@ -1773,7 +1892,7 @@ type ReasoningConfig = core.ReasoningConfig
 ```
 
 <a name="ReasoningCutoffConfig"></a>
-## type [ReasoningCutoffConfig](<https://github.com/mwiater/induction/blob/main/induction.go#L317>)
+## type [ReasoningCutoffConfig](<https://github.com/mwiater/induction/blob/main/induction.go#L342>)
 
 ReasoningCutoffConfig is the public API alias for the corresponding core type.
 
@@ -1782,7 +1901,7 @@ type ReasoningCutoffConfig = core.ReasoningCutoffConfig
 ```
 
 <a name="ReasoningCutoffReason"></a>
-## type [ReasoningCutoffReason](<https://github.com/mwiater/induction/blob/main/induction.go#L320>)
+## type [ReasoningCutoffReason](<https://github.com/mwiater/induction/blob/main/induction.go#L345>)
 
 ReasoningCutoffReason is the public API alias for the corresponding core type.
 
@@ -1791,7 +1910,7 @@ type ReasoningCutoffReason = core.ReasoningCutoffReason
 ```
 
 <a name="ReasoningCutoffSnapshot"></a>
-## type [ReasoningCutoffSnapshot](<https://github.com/mwiater/induction/blob/main/induction.go#L323>)
+## type [ReasoningCutoffSnapshot](<https://github.com/mwiater/induction/blob/main/induction.go#L348>)
 
 ReasoningCutoffSnapshot is the public API alias for the corresponding core type.
 
@@ -1800,7 +1919,7 @@ type ReasoningCutoffSnapshot = core.ReasoningCutoffSnapshot
 ```
 
 <a name="ResourceBudgetConfig"></a>
-## type [ResourceBudgetConfig](<https://github.com/mwiater/induction/blob/main/induction.go#L326>)
+## type [ResourceBudgetConfig](<https://github.com/mwiater/induction/blob/main/induction.go#L351>)
 
 ResourceBudgetConfig is the public API alias for the corresponding core type.
 
@@ -1809,7 +1928,7 @@ type ResourceBudgetConfig = core.ResourceBudgetConfig
 ```
 
 <a name="ResponseFormat"></a>
-## type [ResponseFormat](<https://github.com/mwiater/induction/blob/main/induction.go#L329>)
+## type [ResponseFormat](<https://github.com/mwiater/induction/blob/main/induction.go#L354>)
 
 ResponseFormat is the public API alias for the corresponding core type.
 
@@ -1818,7 +1937,7 @@ type ResponseFormat = core.ResponseFormat
 ```
 
 <a name="RuntimeModel"></a>
-## type [RuntimeModel](<https://github.com/mwiater/induction/blob/main/induction.go#L332>)
+## type [RuntimeModel](<https://github.com/mwiater/induction/blob/main/induction.go#L357>)
 
 RuntimeModel is the public API alias for the corresponding core type.
 
@@ -1827,7 +1946,7 @@ type RuntimeModel = core.RuntimeModel
 ```
 
 <a name="RuntimeOperation"></a>
-## type [RuntimeOperation](<https://github.com/mwiater/induction/blob/main/induction.go#L335>)
+## type [RuntimeOperation](<https://github.com/mwiater/induction/blob/main/induction.go#L360>)
 
 RuntimeOperation is the public API alias for the corresponding core type.
 
@@ -1836,7 +1955,7 @@ type RuntimeOperation = core.RuntimeOperation
 ```
 
 <a name="LoadModel"></a>
-### func [LoadModel](<https://github.com/mwiater/induction/blob/main/induction.go#L629>)
+### func [LoadModel](<https://github.com/mwiater/induction/blob/main/induction.go#L662>)
 
 ```go
 func LoadModel(ctx context.Context, endpoint, model string, options ...ClientOption) (*RuntimeOperation, error)
@@ -1845,7 +1964,7 @@ func LoadModel(ctx context.Context, endpoint, model string, options ...ClientOpt
 LoadModel delegates to the corresponding core package operation.
 
 <a name="UnloadModel"></a>
-### func [UnloadModel](<https://github.com/mwiater/induction/blob/main/induction.go#L698>)
+### func [UnloadModel](<https://github.com/mwiater/induction/blob/main/induction.go#L736>)
 
 ```go
 func UnloadModel(ctx context.Context, endpoint, model string, options ...ClientOption) (*RuntimeOperation, error)
@@ -1854,7 +1973,7 @@ func UnloadModel(ctx context.Context, endpoint, model string, options ...ClientO
 UnloadModel delegates to the corresponding core package operation.
 
 <a name="RuntimeStatus"></a>
-## type [RuntimeStatus](<https://github.com/mwiater/induction/blob/main/induction.go#L338>)
+## type [RuntimeStatus](<https://github.com/mwiater/induction/blob/main/induction.go#L363>)
 
 RuntimeStatus is the public API alias for the corresponding core type.
 
@@ -1863,7 +1982,7 @@ type RuntimeStatus = core.RuntimeStatus
 ```
 
 <a name="GetRuntimeStatus"></a>
-### func [GetRuntimeStatus](<https://github.com/mwiater/induction/blob/main/induction.go#L535>)
+### func [GetRuntimeStatus](<https://github.com/mwiater/induction/blob/main/induction.go#L568>)
 
 ```go
 func GetRuntimeStatus(ctx context.Context, endpoint string, options ...ClientOption) (*RuntimeStatus, error)
@@ -1872,7 +1991,7 @@ func GetRuntimeStatus(ctx context.Context, endpoint string, options ...ClientOpt
 GetRuntimeStatus delegates to the corresponding core package operation.
 
 <a name="ServerInspection"></a>
-## type [ServerInspection](<https://github.com/mwiater/induction/blob/main/induction.go#L341>)
+## type [ServerInspection](<https://github.com/mwiater/induction/blob/main/induction.go#L366>)
 
 ServerInspection is the public API alias for the corresponding core type.
 
@@ -1881,7 +2000,7 @@ type ServerInspection = core.ServerInspection
 ```
 
 <a name="ServerRole"></a>
-## type [ServerRole](<https://github.com/mwiater/induction/blob/main/induction.go#L344>)
+## type [ServerRole](<https://github.com/mwiater/induction/blob/main/induction.go#L369>)
 
 ServerRole is the public API alias for the corresponding core type.
 
@@ -1890,7 +2009,7 @@ type ServerRole = core.ServerRole
 ```
 
 <a name="SessionCleanupResult"></a>
-## type [SessionCleanupResult](<https://github.com/mwiater/induction/blob/main/induction.go#L347>)
+## type [SessionCleanupResult](<https://github.com/mwiater/induction/blob/main/induction.go#L372>)
 
 SessionCleanupResult is the public API alias for the corresponding core type.
 
@@ -1899,7 +2018,7 @@ type SessionCleanupResult = core.SessionCleanupResult
 ```
 
 <a name="CleanSessions"></a>
-### func [CleanSessions](<https://github.com/mwiater/induction/blob/main/induction.go#L487>)
+### func [CleanSessions](<https://github.com/mwiater/induction/blob/main/induction.go#L520>)
 
 ```go
 func CleanSessions(directory string) (SessionCleanupResult, error)
@@ -1908,7 +2027,7 @@ func CleanSessions(directory string) (SessionCleanupResult, error)
 CleanSessions delegates to the corresponding core package operation.
 
 <a name="CleanSessionsIncludingFailed"></a>
-### func [CleanSessionsIncludingFailed](<https://github.com/mwiater/induction/blob/main/induction.go#L492>)
+### func [CleanSessionsIncludingFailed](<https://github.com/mwiater/induction/blob/main/induction.go#L525>)
 
 ```go
 func CleanSessionsIncludingFailed(directory string) (SessionCleanupResult, error)
@@ -1916,8 +2035,107 @@ func CleanSessionsIncludingFailed(directory string) (SessionCleanupResult, error
 
 CleanSessionsIncludingFailed removes invalid, empty, null\-snapshot, and failed sessions.
 
+<a name="SessionSummary"></a>
+## type [SessionSummary](<https://github.com/mwiater/induction/blob/main/induction.go#L71>)
+
+SessionSummary is a deterministic inventory and operational summary.
+
+```go
+type SessionSummary = core.SessionSummary
+```
+
+<a name="BuildSessionSummary"></a>
+### func [BuildSessionSummary](<https://github.com/mwiater/induction/blob/main/induction.go#L500>)
+
+```go
+func BuildSessionSummary(options SessionSummaryOptions) (*SessionSummary, error)
+```
+
+BuildSessionSummary scans persisted sessions, batches, and pipeline artifacts.
+
+<a name="SessionSummaryArtifacts"></a>
+## type [SessionSummaryArtifacts](<https://github.com/mwiater/induction/blob/main/induction.go#L74>)
+
+
+
+```go
+type SessionSummaryArtifacts = core.SessionSummaryArtifacts
+```
+
+<a name="SessionSummaryBatches"></a>
+## type [SessionSummaryBatches](<https://github.com/mwiater/induction/blob/main/induction.go#L73>)
+
+
+
+```go
+type SessionSummaryBatches = core.SessionSummaryBatches
+```
+
+<a name="SessionSummaryCatalogModel"></a>
+## type [SessionSummaryCatalogModel](<https://github.com/mwiater/induction/blob/main/induction.go#L77>)
+
+
+
+```go
+type SessionSummaryCatalogModel = core.SessionSummaryCatalogModel
+```
+
+<a name="SessionSummaryFailure"></a>
+## type [SessionSummaryFailure](<https://github.com/mwiater/induction/blob/main/induction.go#L78>)
+
+
+
+```go
+type SessionSummaryFailure = core.SessionSummaryFailure
+```
+
+<a name="SessionSummaryModel"></a>
+## type [SessionSummaryModel](<https://github.com/mwiater/induction/blob/main/induction.go#L76>)
+
+
+
+```go
+type SessionSummaryModel = core.SessionSummaryModel
+```
+
+<a name="SessionSummaryOptions"></a>
+## type [SessionSummaryOptions](<https://github.com/mwiater/induction/blob/main/induction.go#L68>)
+
+SessionSummaryOptions selects persisted inference\-data directories to scan.
+
+```go
+type SessionSummaryOptions = core.SessionSummaryOptions
+```
+
+<a name="SessionSummaryPipeline"></a>
+## type [SessionSummaryPipeline](<https://github.com/mwiater/induction/blob/main/induction.go#L75>)
+
+
+
+```go
+type SessionSummaryPipeline = core.SessionSummaryPipeline
+```
+
+<a name="SessionSummaryReconciliation"></a>
+## type [SessionSummaryReconciliation](<https://github.com/mwiater/induction/blob/main/induction.go#L90>)
+
+
+
+```go
+type SessionSummaryReconciliation = core.SessionSummaryReconciliation
+```
+
+<a name="SessionSummarySessions"></a>
+## type [SessionSummarySessions](<https://github.com/mwiater/induction/blob/main/induction.go#L72>)
+
+
+
+```go
+type SessionSummarySessions = core.SessionSummarySessions
+```
+
 <a name="SlotsData"></a>
-## type [SlotsData](<https://github.com/mwiater/induction/blob/main/induction.go#L353>)
+## type [SlotsData](<https://github.com/mwiater/induction/blob/main/induction.go#L378>)
 
 SlotsData is the public API alias for the corresponding core type.
 
@@ -1926,7 +2144,7 @@ type SlotsData = core.SlotsData
 ```
 
 <a name="StepOutputConfig"></a>
-## type [StepOutputConfig](<https://github.com/mwiater/induction/blob/main/induction.go#L356>)
+## type [StepOutputConfig](<https://github.com/mwiater/induction/blob/main/induction.go#L381>)
 
 StepOutputConfig is the public API alias for the corresponding core type.
 
@@ -1935,7 +2153,7 @@ type StepOutputConfig = core.StepOutputConfig
 ```
 
 <a name="SwitchOption"></a>
-## type [SwitchOption](<https://github.com/mwiater/induction/blob/main/induction.go#L359>)
+## type [SwitchOption](<https://github.com/mwiater/induction/blob/main/induction.go#L384>)
 
 SwitchOption is the public API alias for the corresponding core type.
 
@@ -1944,7 +2162,7 @@ type SwitchOption = core.SwitchOption
 ```
 
 <a name="WithUnloadOthers"></a>
-### func [WithUnloadOthers](<https://github.com/mwiater/induction/blob/main/induction.go#L780>)
+### func [WithUnloadOthers](<https://github.com/mwiater/induction/blob/main/induction.go#L824>)
 
 ```go
 func WithUnloadOthers(enabled bool) SwitchOption
@@ -1953,7 +2171,7 @@ func WithUnloadOthers(enabled bool) SwitchOption
 WithUnloadOthers delegates to the corresponding core package operation.
 
 <a name="SwitchOptions"></a>
-## type [SwitchOptions](<https://github.com/mwiater/induction/blob/main/induction.go#L362>)
+## type [SwitchOptions](<https://github.com/mwiater/induction/blob/main/induction.go#L387>)
 
 SwitchOptions is the public API alias for the corresponding core type.
 
@@ -1962,7 +2180,7 @@ type SwitchOptions = core.SwitchOptions
 ```
 
 <a name="SwitchResult"></a>
-## type [SwitchResult](<https://github.com/mwiater/induction/blob/main/induction.go#L365>)
+## type [SwitchResult](<https://github.com/mwiater/induction/blob/main/induction.go#L390>)
 
 SwitchResult is the public API alias for the corresponding core type.
 
@@ -1971,7 +2189,7 @@ type SwitchResult = core.SwitchResult
 ```
 
 <a name="TokenLogprob"></a>
-## type [TokenLogprob](<https://github.com/mwiater/induction/blob/main/induction.go#L368>)
+## type [TokenLogprob](<https://github.com/mwiater/induction/blob/main/induction.go#L393>)
 
 TokenLogprob is the public API alias for the corresponding core type.
 
@@ -1980,7 +2198,7 @@ type TokenLogprob = core.TokenLogprob
 ```
 
 <a name="TokenLogprobPosition"></a>
-## type [TokenLogprobPosition](<https://github.com/mwiater/induction/blob/main/induction.go#L371>)
+## type [TokenLogprobPosition](<https://github.com/mwiater/induction/blob/main/induction.go#L396>)
 
 TokenLogprobPosition is the public API alias for the corresponding core type.
 
@@ -1989,7 +2207,7 @@ type TokenLogprobPosition = core.TokenLogprobPosition
 ```
 
 <a name="Tool"></a>
-## type [Tool](<https://github.com/mwiater/induction/blob/main/induction.go#L374>)
+## type [Tool](<https://github.com/mwiater/induction/blob/main/induction.go#L399>)
 
 Tool is the public API alias for the corresponding core type.
 
@@ -1998,7 +2216,7 @@ type Tool = core.Tool
 ```
 
 <a name="ToolFunction"></a>
-## type [ToolFunction](<https://github.com/mwiater/induction/blob/main/induction.go#L377>)
+## type [ToolFunction](<https://github.com/mwiater/induction/blob/main/induction.go#L402>)
 
 ToolFunction is the public API alias for the corresponding core type.
 
@@ -2007,7 +2225,7 @@ type ToolFunction = core.ToolFunction
 ```
 
 <a name="UploadedFile"></a>
-## type [UploadedFile](<https://github.com/mwiater/induction/blob/main/induction.go#L380>)
+## type [UploadedFile](<https://github.com/mwiater/induction/blob/main/induction.go#L405>)
 
 UploadedFile is the public API alias for the corresponding core type.
 
@@ -2016,7 +2234,7 @@ type UploadedFile = core.UploadedFile
 ```
 
 <a name="WhenCondition"></a>
-## type [WhenCondition](<https://github.com/mwiater/induction/blob/main/induction.go#L383>)
+## type [WhenCondition](<https://github.com/mwiater/induction/blob/main/induction.go#L408>)
 
 WhenCondition is the public API alias for the corresponding core type.
 
@@ -2387,27 +2605,6 @@ type Task struct {
 }
 ```
 
-# imagemeta
-
-```go
-import "github.com/mwiater/induction/appliances/image-meta"
-```
-
-Package imagemeta provides the image metadata appliance.
-
-## Index
-
-- [Variables](<#variables>)
-
-
-## Variables
-
-<a name="Files"></a>Files contains the embedded image\-meta pipeline and configuration assets.
-
-```go
-var Files embed.FS
-```
-
 # induction
 
 ```go
@@ -2419,87 +2616,6 @@ Command induction provides the command\-line interface for the Induction client 
 ## Index
 
 
-
-# induction\-image\-meta
-
-```go
-import "github.com/mwiater/induction/cmd/induction-image-meta"
-```
-
-Package main provides the implementation for this subsystem.
-
-## Index
-
-
-
-# appliance
-
-```go
-import "github.com/mwiater/induction/internal/appliance"
-```
-
-Package appliance provides the implementation for this subsystem.
-
-Package appliance provides the implementation for this subsystem.
-
-Package appliance provides the implementation for this subsystem.
-
-Package appliance provides the implementation for this subsystem.
-
-Package appliance provides the implementation for this subsystem.
-
-## Index
-
-- [Constants](<#constants>)
-- [func Run\(args \[\]string, assets Assets\) int](<#Run>)
-- [type Assets](<#Assets>)
-
-
-## Constants
-
-<a name="ExitOK"></a>
-
-```go
-const (
-    // ExitOK identifies a fixed value used internally by this package.
-    ExitOK = 0
-    // ExitArguments identifies a fixed value used internally by this package.
-    ExitArguments = 10
-    // ExitEmbedded identifies a fixed value used internally by this package.
-    ExitEmbedded = 11
-    // ExitSandbox identifies a fixed value used internally by this package.
-    ExitSandbox = 12
-    // ExitLog identifies a fixed value used internally by this package.
-    ExitLog = 13
-    // ExitPreflight identifies a fixed value used internally by this package.
-    ExitPreflight = 14
-    // ExitPartial identifies a fixed value used internally by this package.
-    ExitPartial = 15
-    // ExitIntegrity identifies a fixed value used internally by this package.
-    ExitIntegrity = 16
-)
-```
-
-<a name="Run"></a>
-## func [Run](<https://github.com/mwiater/induction/blob/main/internal/appliance/appliance.go#L166>)
-
-```go
-func Run(args []string, assets Assets) int
-```
-
-Run is an exported operation provided by this package.
-
-<a name="Assets"></a>
-## type [Assets](<https://github.com/mwiater/induction/blob/main/internal/appliance/appliance.go#L58-L61>)
-
-Assets is an exported type in this package's public data model.
-
-```go
-type Assets struct {
-    // Pipeline stores the value represented by this member.
-    Pipeline, Config []byte
-}
-```
 
 # cli
 
@@ -2521,8 +2637,6 @@ Package cli defines Induction's command\-line interface.
 
 Package cli implements the induction command\-line interface.
 
-Package cli defines Induction's command\-line interface.
-
 ## Index
 
 - [func Execute\(\) int](<#Execute>)
@@ -2530,7 +2644,7 @@ Package cli defines Induction's command\-line interface.
 
 
 <a name="Execute"></a>
-## func [Execute](<https://github.com/mwiater/induction/blob/main/internal/cli/root.go#L1144>)
+## func [Execute](<https://github.com/mwiater/induction/blob/main/internal/cli/root.go#L1171>)
 
 ```go
 func Execute() int
@@ -2539,13 +2653,388 @@ func Execute() int
 Execute runs the root command and returns a process exit status.
 
 <a name="NewRootCommand"></a>
-## func [NewRootCommand](<https://github.com/mwiater/induction/blob/main/internal/cli/root.go#L26>)
+## func [NewRootCommand](<https://github.com/mwiater/induction/blob/main/internal/cli/root.go#L28>)
 
 ```go
 func NewRootCommand() *cobra.Command
 ```
 
 NewRootCommand constructs the induction CLI. Additional context: An explicit validator prevents Cobra's legacy root validation from treating an unmatched token as an unknown subcommand. Registered subcommands are still resolved first by Cobra.
+
+# configsource
+
+```go
+import "github.com/mwiater/induction/internal/configsource"
+```
+
+Package configsource retrieves pipeline YAML from local and configured remote sources.
+
+## Index
+
+- [Variables](<#variables>)
+- [func PostgresReference\(name string\) \(string, error\)](<#PostgresReference>)
+- [type DatabaseStatus](<#DatabaseStatus>)
+- [type Kind](<#Kind>)
+- [type PipelineFile](<#PipelineFile>)
+  - [func ReadPipelineDirectory\(directory string\) \(\[\]PipelineFile, error\)](<#ReadPipelineDirectory>)
+- [type PipelineRecord](<#PipelineRecord>)
+- [type PostgresConfig](<#PostgresConfig>)
+- [type Reference](<#Reference>)
+  - [func Resolve\(reference string\) \(Reference, error\)](<#Resolve>)
+- [type Resolver](<#Resolver>)
+  - [func NewResolver\(config PostgresConfig\) \*Resolver](<#NewResolver>)
+  - [func \(r \*Resolver\) AddPipeline\(ctx context.Context, name string, content \[\]byte\) error](<#Resolver.AddPipeline>)
+  - [func \(r \*Resolver\) CheckPostgres\(ctx context.Context\) error](<#Resolver.CheckPostgres>)
+  - [func \(r \*Resolver\) Close\(\)](<#Resolver.Close>)
+  - [func \(r \*Resolver\) Fetch\(ctx context.Context, reference string\) \(Result, error\)](<#Resolver.Fetch>)
+  - [func \(r \*Resolver\) InitPostgres\(ctx context.Context\) error](<#Resolver.InitPostgres>)
+  - [func \(r \*Resolver\) ListPipelines\(ctx context.Context\) \(\[\]PipelineRecord, error\)](<#Resolver.ListPipelines>)
+  - [func \(r \*Resolver\) MigratePostgres\(ctx context.Context\) error](<#Resolver.MigratePostgres>)
+  - [func \(r \*Resolver\) RemovePipeline\(ctx context.Context, name string\) error](<#Resolver.RemovePipeline>)
+  - [func \(r \*Resolver\) StatusPostgres\(ctx context.Context\) \(DatabaseStatus, error\)](<#Resolver.StatusPostgres>)
+  - [func \(r \*Resolver\) SyncPipelines\(ctx context.Context, directory string\) \(SyncResult, error\)](<#Resolver.SyncPipelines>)
+- [type Result](<#Result>)
+  - [func NewResult\(ref Reference, data \[\]byte\) Result](<#NewResult>)
+- [type Source](<#Source>)
+- [type SyncResult](<#SyncResult>)
+
+
+## Variables
+
+<a name="ErrAlreadyExists"></a>ErrAlreadyExists indicates that an add operation would replace an existing row.
+
+```go
+var ErrAlreadyExists = errors.New("pipeline configuration already exists")
+```
+
+<a name="ErrInvalidReference"></a>ErrInvalidReference indicates malformed source syntax.
+
+```go
+var ErrInvalidReference = errors.New("invalid pipeline configuration reference")
+```
+
+<a name="ErrNotFound"></a>ErrNotFound indicates that a source has no matching configuration.
+
+```go
+var ErrNotFound = errors.New("pipeline configuration not found")
+```
+
+<a name="ErrSourceDisabled"></a>ErrSourceDisabled indicates that a requested adapter is disabled.
+
+```go
+var ErrSourceDisabled = errors.New("pipeline configuration source is disabled")
+```
+
+<a name="ErrUnsupportedSource"></a>ErrUnsupportedSource indicates an explicit scheme without an adapter.
+
+```go
+var ErrUnsupportedSource = errors.New("unsupported pipeline configuration source")
+```
+
+<a name="PostgresReference"></a>
+## func [PostgresReference](<https://github.com/mwiater/induction/blob/main/internal/configsource/resolver.go#L230>)
+
+```go
+func PostgresReference(name string) (string, error)
+```
+
+PostgresReference returns the canonical reference for an exact pipeline name.
+
+<a name="DatabaseStatus"></a>
+## type [DatabaseStatus](<https://github.com/mwiater/induction/blob/main/internal/configsource/source.go#L89-L93>)
+
+DatabaseStatus describes the configured Induction database area.
+
+```go
+type DatabaseStatus struct {
+    Schema string `json:"schema"`
+    Table  string `json:"table"`
+    Ready  bool   `json:"ready"`
+}
+```
+
+<a name="Kind"></a>
+## type [Kind](<https://github.com/mwiater/induction/blob/main/internal/configsource/source.go#L13>)
+
+Kind identifies the adapter that supplied a pipeline configuration.
+
+```go
+type Kind string
+```
+
+<a name="KindFile"></a>
+
+```go
+const (
+    // KindFile identifies a local filesystem configuration.
+    KindFile Kind = "file"
+    // KindPostgres identifies a PostgreSQL configuration.
+    KindPostgres Kind = "postgres"
+)
+```
+
+<a name="PipelineFile"></a>
+## type [PipelineFile](<https://github.com/mwiater/induction/blob/main/internal/configsource/source.go#L71-L78>)
+
+PipelineFile is one root\-level YAML file selected for synchronization.
+
+```go
+type PipelineFile struct {
+    // Name is the filename stem used as the database pipeline name.
+    Name string
+    // Path is the local source path.
+    Path string
+    // Content is the exact file content.
+    Content []byte
+}
+```
+
+<a name="ReadPipelineDirectory"></a>
+### func [ReadPipelineDirectory](<https://github.com/mwiater/induction/blob/main/internal/configsource/resolver.go#L192>)
+
+```go
+func ReadPipelineDirectory(directory string) ([]PipelineFile, error)
+```
+
+ReadPipelineDirectory reads only immediate .yaml and .yml files.
+
+<a name="PipelineRecord"></a>
+## type [PipelineRecord](<https://github.com/mwiater/induction/blob/main/internal/configsource/source.go#L59-L68>)
+
+PipelineRecord is the metadata returned by PostgreSQL list operations.
+
+```go
+type PipelineRecord struct {
+    // Name is the exact database pipeline name.
+    Name string
+    // Description is the optional database description.
+    Description string
+    // Version is the current database revision.
+    Version int
+    // UpdatedAt is the current database revision timestamp.
+    UpdatedAt time.Time
+}
+```
+
+<a name="PostgresConfig"></a>
+## type [PostgresConfig](<https://github.com/mwiater/induction/blob/main/internal/configsource/resolver.go#L18-L28>)
+
+PostgresConfig configures the optional PostgreSQL source. It is validated when a PostgreSQL reference is first fetched.
+
+```go
+type PostgresConfig struct {
+    Enabled               bool
+    ConnectionString      string
+    WriteConnectionString string
+    ConnectionStringEnv   string
+    Schema                string
+    Table                 string
+    ConnectionTimeout     time.Duration
+    QueryTimeout          time.Duration
+    ResourceBaseDir       string
+}
+```
+
+<a name="Reference"></a>
+## type [Reference](<https://github.com/mwiater/induction/blob/main/internal/configsource/source.go#L23-L32>)
+
+Reference is a validated pipeline configuration reference.
+
+```go
+type Reference struct {
+    // Original is the reference supplied by the caller.
+    Original string
+    // Canonical is the stable escaped representation of the reference.
+    Canonical string
+    // Locator is the decoded source-specific location.
+    Locator string
+    // Kind identifies the source adapter.
+    Kind Kind
+}
+```
+
+<a name="Resolve"></a>
+### func [Resolve](<https://github.com/mwiater/induction/blob/main/internal/configsource/resolver.go#L48>)
+
+```go
+func Resolve(reference string) (Reference, error)
+```
+
+Resolve validates and classifies a caller reference.
+
+<a name="Resolver"></a>
+## type [Resolver](<https://github.com/mwiater/induction/blob/main/internal/configsource/resolver.go#L31-L33>)
+
+Resolver dispatches references to registered source adapters.
+
+```go
+type Resolver struct {
+    // contains filtered or unexported fields
+}
+```
+
+<a name="NewResolver"></a>
+### func [NewResolver](<https://github.com/mwiater/induction/blob/main/internal/configsource/resolver.go#L36>)
+
+```go
+func NewResolver(config PostgresConfig) *Resolver
+```
+
+NewResolver creates a resolver without opening a database connection.
+
+<a name="Resolver.AddPipeline"></a>
+### func \(\*Resolver\) [AddPipeline](<https://github.com/mwiater/induction/blob/main/internal/configsource/resolver.go#L176>)
+
+```go
+func (r *Resolver) AddPipeline(ctx context.Context, name string, content []byte) error
+```
+
+AddPipeline inserts one pipeline and rejects an existing database name.
+
+<a name="Resolver.CheckPostgres"></a>
+### func \(\*Resolver\) [CheckPostgres](<https://github.com/mwiater/induction/blob/main/internal/configsource/resolver.go#L129>)
+
+```go
+func (r *Resolver) CheckPostgres(ctx context.Context) error
+```
+
+CheckPostgres verifies configuration and obtains a live database connection.
+
+<a name="Resolver.Close"></a>
+### func \(\*Resolver\) [Close](<https://github.com/mwiater/induction/blob/main/internal/configsource/resolver.go#L41>)
+
+```go
+func (r *Resolver) Close()
+```
+
+Close releases resources owned by the resolver.
+
+<a name="Resolver.Fetch"></a>
+### func \(\*Resolver\) [Fetch](<https://github.com/mwiater/induction/blob/main/internal/configsource/resolver.go#L96>)
+
+```go
+func (r *Resolver) Fetch(ctx context.Context, reference string) (Result, error)
+```
+
+Fetch resolves and retrieves a pipeline configuration.
+
+<a name="Resolver.InitPostgres"></a>
+### func \(\*Resolver\) [InitPostgres](<https://github.com/mwiater/induction/blob/main/internal/configsource/resolver.go#L137>)
+
+```go
+func (r *Resolver) InitPostgres(ctx context.Context) error
+```
+
+InitPostgres creates the Induction\-owned schema and pipeline table.
+
+<a name="Resolver.ListPipelines"></a>
+### func \(\*Resolver\) [ListPipelines](<https://github.com/mwiater/induction/blob/main/internal/configsource/resolver.go#L121>)
+
+```go
+func (r *Resolver) ListPipelines(ctx context.Context) ([]PipelineRecord, error)
+```
+
+ListPipelines returns current PostgreSQL pipeline metadata in name order.
+
+<a name="Resolver.MigratePostgres"></a>
+### func \(\*Resolver\) [MigratePostgres](<https://github.com/mwiater/induction/blob/main/internal/configsource/resolver.go#L145>)
+
+```go
+func (r *Resolver) MigratePostgres(ctx context.Context) error
+```
+
+MigratePostgres applies repeatable Induction\-owned schema migrations.
+
+<a name="Resolver.RemovePipeline"></a>
+### func \(\*Resolver\) [RemovePipeline](<https://github.com/mwiater/induction/blob/main/internal/configsource/resolver.go#L184>)
+
+```go
+func (r *Resolver) RemovePipeline(ctx context.Context, name string) error
+```
+
+RemovePipeline deletes one pipeline by exact database name.
+
+<a name="Resolver.StatusPostgres"></a>
+### func \(\*Resolver\) [StatusPostgres](<https://github.com/mwiater/induction/blob/main/internal/configsource/resolver.go#L153>)
+
+```go
+func (r *Resolver) StatusPostgres(ctx context.Context) (DatabaseStatus, error)
+```
+
+StatusPostgres reports the configured Induction database area.
+
+<a name="Resolver.SyncPipelines"></a>
+### func \(\*Resolver\) [SyncPipelines](<https://github.com/mwiater/induction/blob/main/internal/configsource/resolver.go#L161>)
+
+```go
+func (r *Resolver) SyncPipelines(ctx context.Context, directory string) (SyncResult, error)
+```
+
+SyncPipelines adds or updates root\-level YAML files without deleting rows.
+
+<a name="Result"></a>
+## type [Result](<https://github.com/mwiater/induction/blob/main/internal/configsource/source.go#L35-L56>)
+
+Result contains the exact bytes and provenance returned by a source.
+
+```go
+type Result struct {
+    // Data is the unmodified UTF-8 YAML returned by the source.
+    Data []byte
+    // Reference is the original caller reference.
+    Reference string
+    // CanonicalReference is the stable escaped reference.
+    CanonicalReference string
+    // Kind identifies the source adapter.
+    Kind Kind
+    // ResourceBaseDir is the base used for relative local resources.
+    ResourceBaseDir string
+    // RecordID is the PostgreSQL record UUID when applicable.
+    RecordID string
+    // Name is the exact PostgreSQL record name when applicable.
+    Name string
+    // Version is the PostgreSQL current revision when applicable.
+    Version int
+    // UpdatedAt is the PostgreSQL revision timestamp when applicable.
+    UpdatedAt *time.Time
+    // SHA256 is the lowercase hash of Data.
+    SHA256 string
+}
+```
+
+<a name="NewResult"></a>
+### func [NewResult](<https://github.com/mwiater/induction/blob/main/internal/configsource/source.go#L111>)
+
+```go
+func NewResult(ref Reference, data []byte) Result
+```
+
+NewResult constructs a result and hashes its exact bytes.
+
+<a name="Source"></a>
+## type [Source](<https://github.com/mwiater/induction/blob/main/internal/configsource/source.go#L117-L119>)
+
+Source retrieves raw configuration bytes for a resolved reference.
+
+```go
+type Source interface {
+    Fetch(ctx context.Context, ref Reference) (Result, error)
+}
+```
+
+<a name="SyncResult"></a>
+## type [SyncResult](<https://github.com/mwiater/induction/blob/main/internal/configsource/source.go#L81-L86>)
+
+SyncResult summarizes one additive synchronization run.
+
+```go
+type SyncResult struct {
+    // Files is the number of selected source files.
+    Files int
+    // Changed is the number of inserted or changed database rows reported by PostgreSQL.
+    Changed int64
+}
+```
 
 # induction
 
@@ -2752,17 +3241,21 @@ Package induction contains the core implementation for the public Induction API.
   - [func WithInferenceCompleted\(callback func\(\*ModelSnapshot, string\)\) ClientOption](<#WithInferenceCompleted>)
   - [func WithInitialChatPrompt\(prompt string, autoSubmit bool\) ClientOption](<#WithInitialChatPrompt>)
   - [func WithInitialModelSelection\(enabled bool\) ClientOption](<#WithInitialModelSelection>)
+  - [func WithKeepModelsLoaded\(\) ClientOption](<#WithKeepModelsLoaded>)
   - [func WithLiveMetricsOverlay\(enabled bool\) ClientOption](<#WithLiveMetricsOverlay>)
   - [func WithLoadWaitInterval\(d time.Duration\) ClientOption](<#WithLoadWaitInterval>)
   - [func WithLogger\(logger Logger\) ClientOption](<#WithLogger>)
   - [func WithMCPFooter\(enabled bool\) ClientOption](<#WithMCPFooter>)
+  - [func WithMaxModels\(maxModels int\) ClientOption](<#WithMaxModels>)
   - [func WithPipeline\(pipeline \*Pipeline\) ClientOption](<#WithPipeline>)
   - [func WithPollInterval\(d time.Duration\) ClientOption](<#WithPollInterval>)
   - [func WithSessionSaved\(callback func\(string\)\) ClientOption](<#WithSessionSaved>)
 - [type ClientOptions](<#ClientOptions>)
 - [type Config](<#Config>)
   - [func LoadConfig\(path ...string\) \(\*Config, error\)](<#LoadConfig>)
+  - [func \(c \*Config\) PostgresSource\(\) configsource.PostgresConfig](<#Config.PostgresSource>)
   - [func \(c \*Config\) Validate\(\) error](<#Config.Validate>)
+- [type ConfigSources](<#ConfigSources>)
 - [type ContentPart](<#ContentPart>)
 - [type DashboardCachePoint](<#DashboardCachePoint>)
 - [type DashboardCachePressure](<#DashboardCachePressure>)
@@ -2849,6 +3342,14 @@ Package induction contains the core implementation for the public Induction API.
 - [type MetricsData](<#MetricsData>)
 - [type ModelCapabilities](<#ModelCapabilities>)
 - [type ModelCatalogEntry](<#ModelCatalogEntry>)
+- [type ModelFit](<#ModelFit>)
+  - [func BuildModelFit\(options ModelFitOptions\) \(\*ModelFit, error\)](<#BuildModelFit>)
+- [type ModelFitCandidate](<#ModelFitCandidate>)
+- [type ModelFitOptions](<#ModelFitOptions>)
+- [type ModelFitProgress](<#ModelFitProgress>)
+- [type ModelFitShape](<#ModelFitShape>)
+- [type ModelFitSource](<#ModelFitSource>)
+- [type ModelFitStatistics](<#ModelFitStatistics>)
 - [type ModelInspection](<#ModelInspection>)
 - [type ModelLifecycleEvent](<#ModelLifecycleEvent>)
 - [type ModelLoadProgress](<#ModelLoadProgress>)
@@ -2863,8 +3364,10 @@ Package induction contains the core implementation for the public Induction API.
   - [func GenerateSnapshot\(ctx context.Context, endpoint string, req \*ChatRequest, options ...ClientOption\) \(\*ModelSnapshot, error\)](<#GenerateSnapshot>)
 - [type Pipeline](<#Pipeline>)
   - [func LoadPipeline\(path string\) \(\*Pipeline, error\)](<#LoadPipeline>)
+  - [func LoadPipelineWithConfig\(path string, cfg \*Config\) \(\*Pipeline, error\)](<#LoadPipelineWithConfig>)
   - [func \(p \*Pipeline\) Validate\(\) error](<#Pipeline.Validate>)
 - [type PipelineArtifact](<#PipelineArtifact>)
+- [type PipelineConfigurationSource](<#PipelineConfigurationSource>)
 - [type PipelineItemResult](<#PipelineItemResult>)
   - [func RunPipelineItem\(ctx context.Context, client \*Client, pipeline \*Pipeline, input InputSet\) \(\*PipelineItemResult, error\)](<#RunPipelineItem>)
   - [func RunPipelineItemWithObserver\(ctx context.Context, client \*Client, pipeline \*Pipeline, input InputSet, observer PipelineStepObserver\) \(\*PipelineItemResult, error\)](<#RunPipelineItemWithObserver>)
@@ -2879,6 +3382,7 @@ Package induction contains the core implementation for the public Induction API.
 - [type PipelineValidationIssue](<#PipelineValidationIssue>)
   - [func \(i PipelineValidationIssue\) String\(\) string](<#PipelineValidationIssue.String>)
 - [type PipelineValidationRule](<#PipelineValidationRule>)
+- [type PostgresSourceConfig](<#PostgresSourceConfig>)
 - [type PropsData](<#PropsData>)
 - [type ReasoningConfig](<#ReasoningConfig>)
 - [type ReasoningCutoffConfig](<#ReasoningCutoffConfig>)
@@ -2897,6 +3401,17 @@ Package induction contains the core implementation for the public Induction API.
 - [type SessionCleanupResult](<#SessionCleanupResult>)
   - [func CleanSessions\(directory string\) \(SessionCleanupResult, error\)](<#CleanSessions>)
   - [func CleanSessionsIncludingFailed\(directory string\) \(SessionCleanupResult, error\)](<#CleanSessionsIncludingFailed>)
+- [type SessionSummary](<#SessionSummary>)
+  - [func BuildSessionSummary\(options SessionSummaryOptions\) \(\*SessionSummary, error\)](<#BuildSessionSummary>)
+- [type SessionSummaryArtifacts](<#SessionSummaryArtifacts>)
+- [type SessionSummaryBatches](<#SessionSummaryBatches>)
+- [type SessionSummaryCatalogModel](<#SessionSummaryCatalogModel>)
+- [type SessionSummaryFailure](<#SessionSummaryFailure>)
+- [type SessionSummaryModel](<#SessionSummaryModel>)
+- [type SessionSummaryOptions](<#SessionSummaryOptions>)
+- [type SessionSummaryPipeline](<#SessionSummaryPipeline>)
+- [type SessionSummaryReconciliation](<#SessionSummaryReconciliation>)
+- [type SessionSummarySessions](<#SessionSummarySessions>)
 - [type SlotsData](<#SlotsData>)
 - [type SnapshotContextTelemetry](<#SnapshotContextTelemetry>)
 - [type SnapshotOutcomeTelemetry](<#SnapshotOutcomeTelemetry>)
@@ -2951,8 +3466,6 @@ const (
     DefaultDashboardIgnorePath = ".dashboardignore"
     // DefaultDashboardMetricsPath identifies a fixed value used internally by this package.
     DefaultDashboardMetricsPath = "data/dashboard/session_metrics.json"
-    // DefaultDashboardSIAMetricsPath identifies a fixed value used internally by this package.
-    DefaultDashboardSIAMetricsPath = "data/dashboard/sia.json"
     // DefaultDashboardTemplatePath identifies a fixed value used internally by this package.
     DefaultDashboardTemplatePath = "internal/templates/dashboard.template.html"
     // DefaultDashboardHTMLPath identifies a fixed value used internally by this package.
@@ -3296,7 +3809,7 @@ func RunPipelineHeadless(ctx context.Context, pipeline *Pipeline, out io.Writer,
 RunPipelineHeadless executes a pipeline without the terminal UI. It is used by unattended CLI workflows and preserves the same session and artifact boundaries as the interactive pipeline runner. Additional context: Benchmark answers must fit in the visible response. Reasoning models such as LFM can otherwise consume the entire output cap before emitting the required JSON object.
 
 <a name="WriteDashboardHTML"></a>
-## func [WriteDashboardHTML](<https://github.com/mwiater/induction/blob/main/internal/core/dashboard_output.go#L61>)
+## func [WriteDashboardHTML](<https://github.com/mwiater/induction/blob/main/internal/core/dashboard_output.go#L63>)
 
 ```go
 func WriteDashboardHTML(templatePath, path string, metrics *DashboardMetrics) error
@@ -3305,7 +3818,7 @@ func WriteDashboardHTML(templatePath, path string, metrics *DashboardMetrics) er
 WriteDashboardHTML embeds the dashboard metrics in the HTML template and atomically writes the resulting self\-contained dashboard artifact.
 
 <a name="WriteDashboardMetrics"></a>
-## func [WriteDashboardMetrics](<https://github.com/mwiater/induction/blob/main/internal/core/dashboard_output.go#L14>)
+## func [WriteDashboardMetrics](<https://github.com/mwiater/induction/blob/main/internal/core/dashboard_output.go#L16>)
 
 ```go
 func WriteDashboardMetrics(path string, metrics *DashboardMetrics) error
@@ -3394,7 +3907,7 @@ func (b *Batch) Summary() BatchSummary
 Summary is an exported operation provided by this package.
 
 <a name="BatchConfig"></a>
-## type [BatchConfig](<https://github.com/mwiater/induction/blob/main/internal/core/pipeline.go#L47-L52>)
+## type [BatchConfig](<https://github.com/mwiater/induction/blob/main/internal/core/pipeline.go#L64-L69>)
 
 BatchConfig describes independent input sets for one pipeline. BatchConfig is an exported type in this package's public data model.
 
@@ -3445,7 +3958,7 @@ type BatchItem struct {
 ```
 
 <a name="BatchItemConfig"></a>
-## type [BatchItemConfig](<https://github.com/mwiater/induction/blob/main/internal/core/pipeline.go#L55-L59>)
+## type [BatchItemConfig](<https://github.com/mwiater/induction/blob/main/internal/core/pipeline.go#L72-L76>)
 
 BatchItemConfig is an exported type in this package's public data model.
 
@@ -3684,7 +4197,7 @@ type ChatRequest struct {
 ```
 
 <a name="ChatSession"></a>
-## type [ChatSession](<https://github.com/mwiater/induction/blob/main/internal/core/session_persistence.go#L32-L65>)
+## type [ChatSession](<https://github.com/mwiater/induction/blob/main/internal/core/session_persistence.go#L32-L67>)
 
 ChatSession is the persisted transcript and snapshot history for one chat. ChatSession is an exported type in this package's public data model.
 
@@ -3718,12 +4231,14 @@ type ChatSession struct {
     Messages []Message `json:"messages"`
     // Snapshots stores the value represented by this member.
     Snapshots []*ModelSnapshot `json:"snapshots"`
+    // ConfigurationSource stores the pipeline source snapshot used for this session.
+    ConfigurationSource *PipelineConfigurationSource `json:"configurationSource,omitempty"`
     // contains filtered or unexported fields
 }
 ```
 
 <a name="LoadChatSession"></a>
-### func [LoadChatSession](<https://github.com/mwiater/induction/blob/main/internal/core/session_persistence.go#L277>)
+### func [LoadChatSession](<https://github.com/mwiater/induction/blob/main/internal/core/session_persistence.go#L280>)
 
 ```go
 func LoadChatSession(path string) (*ChatSession, error)
@@ -3732,7 +4247,7 @@ func LoadChatSession(path string) (*ChatSession, error)
 LoadChatSession loads and validates a persisted chat session from path.
 
 <a name="ChatSessionSummary"></a>
-## type [ChatSessionSummary](<https://github.com/mwiater/induction/blob/main/internal/core/session_persistence.go#L69-L84>)
+## type [ChatSessionSummary](<https://github.com/mwiater/induction/blob/main/internal/core/session_persistence.go#L71-L86>)
 
 ChatSessionSummary contains the metadata shown when listing saved chats. ChatSessionSummary is an exported type in this package's public data model.
 
@@ -3768,7 +4283,7 @@ type ChoiceLogprobs struct {
 ```
 
 <a name="ClassificationConfig"></a>
-## type [ClassificationConfig](<https://github.com/mwiater/induction/blob/main/internal/core/pipeline.go#L150-L155>)
+## type [ClassificationConfig](<https://github.com/mwiater/induction/blob/main/internal/core/pipeline.go#L167-L172>)
 
 ClassificationConfig configures bounded next\-token classification. Each candidate key must be represented by exactly one model vocabulary token. ClassificationConfig is an exported type in this package's public data model.
 
@@ -3800,7 +4315,7 @@ type ClassificationResult struct {
 ```
 
 <a name="Client"></a>
-## type [Client](<https://github.com/mwiater/induction/blob/main/internal/core/client.go#L91-L105>)
+## type [Client](<https://github.com/mwiater/induction/blob/main/internal/core/client.go#L96-L110>)
 
 Client orchestrates interactions with a local llama.cpp\-compatible server. Client is an exported type in this package's public data model.
 
@@ -3811,7 +4326,7 @@ type Client struct {
 ```
 
 <a name="NewClient"></a>
-### func [NewClient](<https://github.com/mwiater/induction/blob/main/internal/core/client.go#L108>)
+### func [NewClient](<https://github.com/mwiater/induction/blob/main/internal/core/client.go#L113>)
 
 ```go
 func NewClient(ctx context.Context, endpoint string, options ...ClientOption) *Client
@@ -3820,7 +4335,7 @@ func NewClient(ctx context.Context, endpoint string, options ...ClientOption) *C
 NewClient initializes and returns a configured Induction client.
 
 <a name="NewClientFromConfig"></a>
-### func [NewClientFromConfig](<https://github.com/mwiater/induction/blob/main/internal/core/config.go#L169>)
+### func [NewClientFromConfig](<https://github.com/mwiater/induction/blob/main/internal/core/config.go#L241>)
 
 ```go
 func NewClientFromConfig(ctx context.Context, options ...ClientOption) (*Client, error)
@@ -3874,7 +4389,7 @@ func (c *Client) EndReasoning(ctx context.Context, model, completionID string) (
 EndReasoning asks llama.cpp to close reasoning on the active completion.
 
 <a name="Client.GenerateSnapshot"></a>
-### func \(\*Client\) [GenerateSnapshot](<https://github.com/mwiater/induction/blob/main/internal/core/client.go#L138>)
+### func \(\*Client\) [GenerateSnapshot](<https://github.com/mwiater/induction/blob/main/internal/core/client.go#L161>)
 
 ```go
 func (c *Client) GenerateSnapshot(ctx context.Context, req *ChatRequest) (*ModelSnapshot, error)
@@ -3883,7 +4398,7 @@ func (c *Client) GenerateSnapshot(ctx context.Context, req *ChatRequest) (*Model
 GenerateSnapshot executes an inference request and collects related telemetry. Additional context: Collect secondary telemetry concurrently.
 
 <a name="Client.GenerateStreamingSnapshot"></a>
-### func \(\*Client\) [GenerateStreamingSnapshot](<https://github.com/mwiater/induction/blob/main/internal/core/client.go#L235>)
+### func \(\*Client\) [GenerateStreamingSnapshot](<https://github.com/mwiater/induction/blob/main/internal/core/client.go#L258>)
 
 ```go
 func (c *Client) GenerateStreamingSnapshot(ctx context.Context, req *ChatRequest, yield func(InferenceStreamChunk) error) (*ModelSnapshot, error)
@@ -4018,7 +4533,7 @@ func (c *Client) UploadFile(ctx context.Context, filename string, content io.Rea
 UploadFile uploads a document through the OpenAI\-compatible /v1/files API. The endpoint is optional across llama.cpp\-compatible servers; callers should treat a 404 as an unsupported file feature and may use FileDataURL instead.
 
 <a name="ClientOption"></a>
-## type [ClientOption](<https://github.com/mwiater/induction/blob/main/internal/core/client.go#L87>)
+## type [ClientOption](<https://github.com/mwiater/induction/blob/main/internal/core/client.go#L92>)
 
 ClientOption mutates a ClientOptions value during client construction. ClientOption is an exported type in this package's public data model.
 
@@ -4116,6 +4631,15 @@ func WithInitialModelSelection(enabled bool) ClientOption
 
 WithInitialModelSelection opens the existing model selector before the initial prompt is submitted. The prompt remains pending until a model is selected and loaded successfully.
 
+<a name="WithKeepModelsLoaded"></a>
+### func [WithKeepModelsLoaded](<https://github.com/mwiater/induction/blob/main/internal/core/client.go#L146>)
+
+```go
+func WithKeepModelsLoaded() ClientOption
+```
+
+WithKeepModelsLoaded keeps other resident models loaded during the inference load gate. Use this only with a backend configured for multiple resident models.
+
 <a name="WithLiveMetricsOverlay"></a>
 ### func [WithLiveMetricsOverlay](<https://github.com/mwiater/induction/blob/main/internal/core/options.go#L25>)
 
@@ -4152,6 +4676,15 @@ func WithMCPFooter(enabled bool) ClientOption
 
 WithMCPFooter controls the MCP status bar for direct inference. It does not enable MCP tool calls; callers must select the MCP execution path separately.
 
+<a name="WithMaxModels"></a>
+### func [WithMaxModels](<https://github.com/mwiater/induction/blob/main/internal/core/client.go#L151>)
+
+```go
+func WithMaxModels(maxModels int) ClientOption
+```
+
+WithMaxModels configures the number of resident models the client may keep.
+
 <a name="WithPipeline"></a>
 ### func [WithPipeline](<https://github.com/mwiater/induction/blob/main/internal/core/options.go#L101>)
 
@@ -4180,7 +4713,7 @@ func WithSessionSaved(callback func(string)) ClientOption
 WithSessionSaved registers a callback invoked with the path of a session after it has been written successfully.
 
 <a name="ClientOptions"></a>
-## type [ClientOptions](<https://github.com/mwiater/induction/blob/main/internal/core/client.go#L23-L76>)
+## type [ClientOptions](<https://github.com/mwiater/induction/blob/main/internal/core/client.go#L23-L81>)
 
 ClientOptions stores runtime configuration for a Client. ClientOptions is an exported type in this package's public data model.
 
@@ -4191,7 +4724,7 @@ type ClientOptions struct {
 ```
 
 <a name="Config"></a>
-## type [Config](<https://github.com/mwiater/induction/blob/main/internal/core/config.go#L100-L119>)
+## type [Config](<https://github.com/mwiater/induction/blob/main/internal/core/config.go#L120-L146>)
 
 Config contains runtime settings loaded from induction.yaml. Config is an exported type in this package's public data model.
 
@@ -4205,6 +4738,7 @@ type Config struct {
     PollInterval Duration `yaml:"pollInterval"`
     // LoadWaitInterval stores the value represented by this member.
     LoadWaitInterval Duration `yaml:"loadWaitInterval"`
+    MaxModels        int      `yaml:"maxModels"`
     // SidebarWidth stores the value represented by this member.
     SidebarWidth int `yaml:"sidebarWidth"`
     // MCPServers stores the value represented by this member.
@@ -4215,11 +4749,17 @@ type Config struct {
     ModelManager ModelManagerConfig `yaml:"modelManager" mapstructure:"modelManager"`
     // ResourceBudget stores the value represented by this member.
     ResourceBudget *ResourceBudgetConfig `yaml:"resourceBudget,omitempty" json:"resourceBudget,omitempty"`
+    // EvalsToInclude names the canonical benchmark families retained by the
+    // published-evaluation synchronizer. An omitted list preserves the legacy
+    // behavior of retaining all discovered families.
+    EvalsToInclude []string `yaml:"evalsToInclude,omitempty" json:"evalsToInclude,omitempty"`
+    // ConfigSources stores optional pipeline configuration adapters.
+    ConfigSources *ConfigSources `yaml:"configSources,omitempty"`
 }
 ```
 
 <a name="LoadConfig"></a>
-### func [LoadConfig](<https://github.com/mwiater/induction/blob/main/internal/core/config.go#L134>)
+### func [LoadConfig](<https://github.com/mwiater/induction/blob/main/internal/core/config.go#L180>)
 
 ```go
 func LoadConfig(path ...string) (*Config, error)
@@ -4227,14 +4767,34 @@ func LoadConfig(path ...string) (*Config, error)
 
 LoadConfig loads induction.yaml once and returns the process\-wide config. Without an explicit path, induction.yaml must exist in the current working directory \(normally the project root\). An optional path may be supplied; the path from the first call is the one used for the lifetime of the process.
 
+<a name="Config.PostgresSource"></a>
+### func \(\*Config\) [PostgresSource](<https://github.com/mwiater/induction/blob/main/internal/core/config.go#L149>)
+
+```go
+func (c *Config) PostgresSource() configsource.PostgresConfig
+```
+
+PostgresSource returns the configured PostgreSQL source settings.
+
 <a name="Config.Validate"></a>
-### func \(\*Config\) [Validate](<https://github.com/mwiater/induction/blob/main/internal/core/config.go#L325>)
+### func \(\*Config\) [Validate](<https://github.com/mwiater/induction/blob/main/internal/core/config.go#L407>)
 
 ```go
 func (c *Config) Validate() error
 ```
 
 Validate normalizes and validates all configuration fields.
+
+<a name="ConfigSources"></a>
+## type [ConfigSources](<https://github.com/mwiater/induction/blob/main/internal/core/config.go#L114-L116>)
+
+ConfigSources contains optional pipeline configuration sources.
+
+```go
+type ConfigSources struct {
+    Postgres *PostgresSourceConfig `yaml:"postgres,omitempty"`
+}
+```
 
 <a name="ContentPart"></a>
 ## type [ContentPart](<https://github.com/mwiater/induction/blob/main/internal/core/models.go#L24-L33>)
@@ -4255,7 +4815,7 @@ type ContentPart struct {
 ```
 
 <a name="DashboardCachePoint"></a>
-## type [DashboardCachePoint](<https://github.com/mwiater/induction/blob/main/internal/core/dashboard.go#L118-L122>)
+## type [DashboardCachePoint](<https://github.com/mwiater/induction/blob/main/internal/core/dashboard.go#L125-L129>)
 
 DashboardCachePoint describes one cache relationship.
 
@@ -4268,7 +4828,7 @@ type DashboardCachePoint struct {
 ```
 
 <a name="DashboardCachePressure"></a>
-## type [DashboardCachePressure](<https://github.com/mwiater/induction/blob/main/internal/core/dashboard.go#L125-L128>)
+## type [DashboardCachePressure](<https://github.com/mwiater/induction/blob/main/internal/core/dashboard.go#L132-L135>)
 
 DashboardCachePressure describes cache relationships for one model.
 
@@ -4280,7 +4840,7 @@ type DashboardCachePressure struct {
 ```
 
 <a name="DashboardContextPressure"></a>
-## type [DashboardContextPressure](<https://github.com/mwiater/induction/blob/main/internal/core/dashboard.go#L81-L84>)
+## type [DashboardContextPressure](<https://github.com/mwiater/induction/blob/main/internal/core/dashboard.go#L88-L91>)
 
 DashboardContextPressure describes the two throughput/context pair series for one model.
 
@@ -4292,7 +4852,7 @@ type DashboardContextPressure struct {
 ```
 
 <a name="DashboardContextPressurePair"></a>
-## type [DashboardContextPressurePair](<https://github.com/mwiater/induction/blob/main/internal/core/dashboard.go#L87-L91>)
+## type [DashboardContextPressurePair](<https://github.com/mwiater/induction/blob/main/internal/core/dashboard.go#L94-L98>)
 
 DashboardContextPressurePair is one distinct throughput and context\-token pair.
 
@@ -4305,7 +4865,7 @@ type DashboardContextPressurePair struct {
 ```
 
 <a name="DashboardConversation"></a>
-## type [DashboardConversation](<https://github.com/mwiater/induction/blob/main/internal/core/dashboard.go#L435-L452>)
+## type [DashboardConversation](<https://github.com/mwiater/induction/blob/main/internal/core/dashboard.go#L442-L459>)
 
 DashboardConversation is an exported type in this package's public data model.
 
@@ -4331,7 +4891,7 @@ type DashboardConversation struct {
 ```
 
 <a name="DashboardEvalAggregate"></a>
-## type [DashboardEvalAggregate](<https://github.com/mwiater/induction/blob/main/internal/core/dashboard.go#L324-L329>)
+## type [DashboardEvalAggregate](<https://github.com/mwiater/induction/blob/main/internal/core/dashboard.go#L331-L336>)
 
 DashboardEvalAggregate is an exported type in this package's public data model.
 
@@ -4345,7 +4905,7 @@ type DashboardEvalAggregate struct {
 ```
 
 <a name="DashboardEvalBenchmark"></a>
-## type [DashboardEvalBenchmark](<https://github.com/mwiater/induction/blob/main/internal/core/dashboard.go#L304-L321>)
+## type [DashboardEvalBenchmark](<https://github.com/mwiater/induction/blob/main/internal/core/dashboard.go#L311-L328>)
 
 DashboardEvalBenchmark is an exported type in this package's public data model.
 
@@ -4371,7 +4931,7 @@ type DashboardEvalBenchmark struct {
 ```
 
 <a name="DashboardEvalData"></a>
-## type [DashboardEvalData](<https://github.com/mwiater/induction/blob/main/internal/core/dashboard.go#L258-L277>)
+## type [DashboardEvalData](<https://github.com/mwiater/induction/blob/main/internal/core/dashboard.go#L265-L284>)
 
 DashboardEvalData is an exported type in this package's public data model.
 
@@ -4399,7 +4959,7 @@ type DashboardEvalData struct {
 ```
 
 <a name="DashboardEvalEngine"></a>
-## type [DashboardEvalEngine](<https://github.com/mwiater/induction/blob/main/internal/core/dashboard.go#L288-L293>)
+## type [DashboardEvalEngine](<https://github.com/mwiater/induction/blob/main/internal/core/dashboard.go#L295-L300>)
 
 DashboardEvalEngine is an exported type in this package's public data model.
 
@@ -4413,7 +4973,7 @@ type DashboardEvalEngine struct {
 ```
 
 <a name="DashboardEvalServer"></a>
-## type [DashboardEvalServer](<https://github.com/mwiater/induction/blob/main/internal/core/dashboard.go#L296-L301>)
+## type [DashboardEvalServer](<https://github.com/mwiater/induction/blob/main/internal/core/dashboard.go#L303-L308>)
 
 DashboardEvalServer is an exported type in this package's public data model.
 
@@ -4427,7 +4987,7 @@ type DashboardEvalServer struct {
 ```
 
 <a name="DashboardEvalSuite"></a>
-## type [DashboardEvalSuite](<https://github.com/mwiater/induction/blob/main/internal/core/dashboard.go#L280-L285>)
+## type [DashboardEvalSuite](<https://github.com/mwiater/induction/blob/main/internal/core/dashboard.go#L287-L292>)
 
 DashboardEvalSuite is an exported type in this package's public data model.
 
@@ -4441,7 +5001,7 @@ type DashboardEvalSuite struct {
 ```
 
 <a name="DashboardFailure"></a>
-## type [DashboardFailure](<https://github.com/mwiater/induction/blob/main/internal/core/dashboard.go#L158-L165>)
+## type [DashboardFailure](<https://github.com/mwiater/induction/blob/main/internal/core/dashboard.go#L165-L172>)
 
 DashboardFailure is one normalized terminal pipeline/session failure.
 
@@ -4457,7 +5017,7 @@ type DashboardFailure struct {
 ```
 
 <a name="DashboardFailureSummary"></a>
-## type [DashboardFailureSummary](<https://github.com/mwiater/induction/blob/main/internal/core/dashboard.go#L168-L173>)
+## type [DashboardFailureSummary](<https://github.com/mwiater/induction/blob/main/internal/core/dashboard.go#L175-L180>)
 
 DashboardFailureSummary aggregates failures for a model on one task.
 
@@ -4471,7 +5031,7 @@ type DashboardFailureSummary struct {
 ```
 
 <a name="DashboardGenerateOptions"></a>
-## type [DashboardGenerateOptions](<https://github.com/mwiater/induction/blob/main/internal/core/dashboard.go#L33-L40>)
+## type [DashboardGenerateOptions](<https://github.com/mwiater/induction/blob/main/internal/core/dashboard.go#L31-L43>)
 
 DashboardGenerateOptions is an exported type in this package's public data model.
 
@@ -4483,11 +5043,16 @@ type DashboardGenerateOptions struct {
     EvalResultsDirectory string
     // IgnoreFilePath stores the value represented by this member.
     IgnoreFilePath string
+    // IncludeEvals is retained for source compatibility; published evaluations
+    // are now embedded automatically whenever the registry exists.
+    IncludeEvals bool
+    // EvalsPath overrides the default published-evaluation registry path.
+    EvalsPath string
 }
 ```
 
 <a name="DashboardGenerationConfig"></a>
-## type [DashboardGenerationConfig](<https://github.com/mwiater/induction/blob/main/internal/core/dashboard.go#L94-L98>)
+## type [DashboardGenerationConfig](<https://github.com/mwiater/induction/blob/main/internal/core/dashboard.go#L101-L105>)
 
 DashboardGenerationConfig is one deduplicated request configuration.
 
@@ -4500,7 +5065,7 @@ type DashboardGenerationConfig struct {
 ```
 
 <a name="DashboardLatencyPoint"></a>
-## type [DashboardLatencyPoint](<https://github.com/mwiater/induction/blob/main/internal/core/dashboard.go#L101-L105>)
+## type [DashboardLatencyPoint](<https://github.com/mwiater/induction/blob/main/internal/core/dashboard.go#L108-L112>)
 
 DashboardLatencyPoint describes one latency relationship.
 
@@ -4513,7 +5078,7 @@ type DashboardLatencyPoint struct {
 ```
 
 <a name="DashboardLatencyPressure"></a>
-## type [DashboardLatencyPressure](<https://github.com/mwiater/induction/blob/main/internal/core/dashboard.go#L108-L115>)
+## type [DashboardLatencyPressure](<https://github.com/mwiater/induction/blob/main/internal/core/dashboard.go#L115-L122>)
 
 DashboardLatencyPressure describes latency relationships for one model.
 
@@ -4529,7 +5094,7 @@ type DashboardLatencyPressure struct {
 ```
 
 <a name="DashboardLoadEvent"></a>
-## type [DashboardLoadEvent](<https://github.com/mwiater/induction/blob/main/internal/core/dashboard.go#L188-L207>)
+## type [DashboardLoadEvent](<https://github.com/mwiater/induction/blob/main/internal/core/dashboard.go#L195-L214>)
 
 DashboardLoadEvent is one server lifecycle transition, not one inference. DashboardLoadEvent is an exported type in this package's public data model.
 
@@ -4557,7 +5122,7 @@ type DashboardLoadEvent struct {
 ```
 
 <a name="DashboardMetrics"></a>
-## type [DashboardMetrics](<https://github.com/mwiater/induction/blob/main/internal/core/dashboard.go#L43-L78>)
+## type [DashboardMetrics](<https://github.com/mwiater/induction/blob/main/internal/core/dashboard.go#L46-L85>)
 
 DashboardMetrics is an exported type in this package's public data model.
 
@@ -4595,8 +5160,12 @@ type DashboardMetrics struct {
     Failures []DashboardFailure `json:"failures,omitempty"`
     // FailureSummary aggregates failures by model and pipeline task.
     FailureSummary []DashboardFailureSummary `json:"failure_summary,omitempty"`
-    // SIA stores the value represented by this member.
-    SIA json.RawMessage `json:"sia"`
+    // PublishedEvals is omitted unless dashboard generation explicitly opts in.
+    PublishedEvals json.RawMessage `json:"published_evals,omitempty"`
+    // PublishedEvalsFound is a generation status for CLI reporting only.
+    PublishedEvalsFound bool `json:"-"`
+    // PublishedEvalsPath is the registry path used for CLI reporting only.
+    PublishedEvalsPath string `json:"-"`
 }
 ```
 
@@ -4610,7 +5179,7 @@ func BuildDashboardMetrics(sessionsDirectory string) (*DashboardMetrics, error)
 BuildDashboardMetrics builds the rebuildable dashboard projection without contacting a server.
 
 <a name="GenerateDashboardMetrics"></a>
-### func [GenerateDashboardMetrics](<https://github.com/mwiater/induction/blob/main/internal/core/dashboard_output.go#L120>)
+### func [GenerateDashboardMetrics](<https://github.com/mwiater/induction/blob/main/internal/core/dashboard_output.go#L122>)
 
 ```go
 func GenerateDashboardMetrics(options DashboardGenerateOptions) (*DashboardMetrics, error)
@@ -4619,7 +5188,7 @@ func GenerateDashboardMetrics(options DashboardGenerateOptions) (*DashboardMetri
 GenerateDashboardMetrics builds and writes the default dashboard artifacts.
 
 <a name="DashboardModelData"></a>
-## type [DashboardModelData](<https://github.com/mwiater/induction/blob/main/internal/core/dashboard.go#L240-L255>)
+## type [DashboardModelData](<https://github.com/mwiater/induction/blob/main/internal/core/dashboard.go#L247-L262>)
 
 DashboardModelData is an exported type in this package's public data model.
 
@@ -4643,7 +5212,7 @@ type DashboardModelData struct {
 ```
 
 <a name="DashboardPerformance"></a>
-## type [DashboardPerformance](<https://github.com/mwiater/induction/blob/main/internal/core/dashboard.go#L487-L498>)
+## type [DashboardPerformance](<https://github.com/mwiater/induction/blob/main/internal/core/dashboard.go#L494-L505>)
 
 DashboardPerformance is an exported type in this package's public data model.
 
@@ -4663,7 +5232,7 @@ type DashboardPerformance struct {
 ```
 
 <a name="DashboardReasoningPoint"></a>
-## type [DashboardReasoningPoint](<https://github.com/mwiater/induction/blob/main/internal/core/dashboard.go#L131-L135>)
+## type [DashboardReasoningPoint](<https://github.com/mwiater/induction/blob/main/internal/core/dashboard.go#L138-L142>)
 
 DashboardReasoningPoint describes one reasoning relationship.
 
@@ -4676,7 +5245,7 @@ type DashboardReasoningPoint struct {
 ```
 
 <a name="DashboardReasoningPressure"></a>
-## type [DashboardReasoningPressure](<https://github.com/mwiater/induction/blob/main/internal/core/dashboard.go#L138-L141>)
+## type [DashboardReasoningPressure](<https://github.com/mwiater/induction/blob/main/internal/core/dashboard.go#L145-L148>)
 
 DashboardReasoningPressure describes reasoning relationships for one model.
 
@@ -4688,7 +5257,7 @@ type DashboardReasoningPressure struct {
 ```
 
 <a name="DashboardReliability"></a>
-## type [DashboardReliability](<https://github.com/mwiater/induction/blob/main/internal/core/dashboard.go#L151-L155>)
+## type [DashboardReliability](<https://github.com/mwiater/induction/blob/main/internal/core/dashboard.go#L158-L162>)
 
 DashboardReliability stores normalized outcome counts for one model.
 
@@ -4701,7 +5270,7 @@ type DashboardReliability struct {
 ```
 
 <a name="DashboardResponse"></a>
-## type [DashboardResponse](<https://github.com/mwiater/induction/blob/main/internal/core/dashboard.go#L455-L472>)
+## type [DashboardResponse](<https://github.com/mwiater/induction/blob/main/internal/core/dashboard.go#L462-L479>)
 
 DashboardResponse is an exported type in this package's public data model.
 
@@ -4727,7 +5296,7 @@ type DashboardResponse struct {
 ```
 
 <a name="DashboardRuntime"></a>
-## type [DashboardRuntime](<https://github.com/mwiater/induction/blob/main/internal/core/dashboard.go#L511-L526>)
+## type [DashboardRuntime](<https://github.com/mwiater/induction/blob/main/internal/core/dashboard.go#L518-L533>)
 
 DashboardRuntime is an exported type in this package's public data model.
 
@@ -4751,7 +5320,7 @@ type DashboardRuntime struct {
 ```
 
 <a name="DashboardRuntimeConfig"></a>
-## type [DashboardRuntimeConfig](<https://github.com/mwiater/induction/blob/main/internal/core/dashboard.go#L177-L184>)
+## type [DashboardRuntimeConfig](<https://github.com/mwiater/induction/blob/main/internal/core/dashboard.go#L184-L191>)
 
 DashboardRuntimeConfig preserves changes in configuration across observations. DashboardRuntimeConfig is an exported type in this package's public data model.
 
@@ -4767,7 +5336,7 @@ type DashboardRuntimeConfig struct {
 ```
 
 <a name="DashboardSessionProvenance"></a>
-## type [DashboardSessionProvenance](<https://github.com/mwiater/induction/blob/main/internal/core/dashboard.go#L419-L432>)
+## type [DashboardSessionProvenance](<https://github.com/mwiater/induction/blob/main/internal/core/dashboard.go#L426-L439>)
 
 DashboardSessionProvenance is an exported type in this package's public data model.
 
@@ -4789,7 +5358,7 @@ type DashboardSessionProvenance struct {
 ```
 
 <a name="DashboardSnapshotObservation"></a>
-## type [DashboardSnapshotObservation](<https://github.com/mwiater/induction/blob/main/internal/core/dashboard.go#L332-L377>)
+## type [DashboardSnapshotObservation](<https://github.com/mwiater/induction/blob/main/internal/core/dashboard.go#L339-L384>)
 
 DashboardSnapshotObservation is an exported type in this package's public data model.
 
@@ -4843,7 +5412,7 @@ type DashboardSnapshotObservation struct {
 ```
 
 <a name="DashboardSnapshotObservation.MarshalJSON"></a>
-### func \(DashboardSnapshotObservation\) [MarshalJSON](<https://github.com/mwiater/induction/blob/main/internal/core/dashboard.go#L381>)
+### func \(DashboardSnapshotObservation\) [MarshalJSON](<https://github.com/mwiater/induction/blob/main/internal/core/dashboard.go#L388>)
 
 ```go
 func (o DashboardSnapshotObservation) MarshalJSON() ([]byte, error)
@@ -4852,7 +5421,7 @@ func (o DashboardSnapshotObservation) MarshalJSON() ([]byte, error)
 MarshalJSON keeps schema\-v1\-style standalone observations readable while schema\-v2 model observations refer to the runtime catalog once.
 
 <a name="DashboardSource"></a>
-## type [DashboardSource](<https://github.com/mwiater/induction/blob/main/internal/core/dashboard.go#L210-L237>)
+## type [DashboardSource](<https://github.com/mwiater/induction/blob/main/internal/core/dashboard.go#L217-L244>)
 
 DashboardSource is an exported type in this package's public data model.
 
@@ -4888,7 +5457,7 @@ type DashboardSource struct {
 ```
 
 <a name="DashboardSpeculative"></a>
-## type [DashboardSpeculative](<https://github.com/mwiater/induction/blob/main/internal/core/dashboard.go#L501-L508>)
+## type [DashboardSpeculative](<https://github.com/mwiater/induction/blob/main/internal/core/dashboard.go#L508-L515>)
 
 DashboardSpeculative is an exported type in this package's public data model.
 
@@ -4904,7 +5473,7 @@ type DashboardSpeculative struct {
 ```
 
 <a name="DashboardTokens"></a>
-## type [DashboardTokens](<https://github.com/mwiater/induction/blob/main/internal/core/dashboard.go#L475-L484>)
+## type [DashboardTokens](<https://github.com/mwiater/induction/blob/main/internal/core/dashboard.go#L482-L491>)
 
 DashboardTokens is an exported type in this package's public data model.
 
@@ -4922,7 +5491,7 @@ type DashboardTokens struct {
 ```
 
 <a name="DashboardToolUsage"></a>
-## type [DashboardToolUsage](<https://github.com/mwiater/induction/blob/main/internal/core/dashboard.go#L399-L416>)
+## type [DashboardToolUsage](<https://github.com/mwiater/induction/blob/main/internal/core/dashboard.go#L406-L423>)
 
 DashboardToolUsage is an exported type in this package's public data model.
 
@@ -4948,7 +5517,7 @@ type DashboardToolUsage struct {
 ```
 
 <a name="DashboardWorkloadPressure"></a>
-## type [DashboardWorkloadPressure](<https://github.com/mwiater/induction/blob/main/internal/core/dashboard.go#L144-L148>)
+## type [DashboardWorkloadPressure](<https://github.com/mwiater/induction/blob/main/internal/core/dashboard.go#L151-L155>)
 
 DashboardWorkloadPressure describes workload relationships for one model.
 
@@ -4979,7 +5548,7 @@ type DecisionCandidateResult struct {
 ```
 
 <a name="DecisionConfig"></a>
-## type [DecisionConfig](<https://github.com/mwiater/induction/blob/main/internal/core/pipeline.go#L159-L180>)
+## type [DecisionConfig](<https://github.com/mwiater/induction/blob/main/internal/core/pipeline.go#L176-L197>)
 
 DecisionConfig configures a bounded next\-token decision. DecisionConfig is an exported type in this package's public data model.
 
@@ -5067,7 +5636,7 @@ func FetchRemoteSource(source string, maxBytes int64) (*DownloadedResource, erro
 FetchRemoteSource downloads one bounded HTTP\(S\) resource. It follows the standard client redirect policy and permits private/LAN destinations.
 
 <a name="Duration"></a>
-## type [Duration](<https://github.com/mwiater/induction/blob/main/internal/core/config.go#L27>)
+## type [Duration](<https://github.com/mwiater/induction/blob/main/internal/core/config.go#L29>)
 
 Duration is a time.Duration that is represented by strings such as "2s" or "20m" in induction.yaml. Duration is an exported type in this package's public data model.
 
@@ -5076,7 +5645,7 @@ type Duration time.Duration
 ```
 
 <a name="Duration.UnmarshalYAML"></a>
-### func \(\*Duration\) [UnmarshalYAML](<https://github.com/mwiater/induction/blob/main/internal/core/config.go#L30>)
+### func \(\*Duration\) [UnmarshalYAML](<https://github.com/mwiater/induction/blob/main/internal/core/config.go#L32>)
 
 ```go
 func (d *Duration) UnmarshalYAML(value *yaml.Node) error
@@ -5526,7 +6095,7 @@ type InferenceUsage struct {
 ```
 
 <a name="InputSet"></a>
-## type [InputSet](<https://github.com/mwiater/induction/blob/main/internal/core/pipeline.go#L34-L43>)
+## type [InputSet](<https://github.com/mwiater/induction/blob/main/internal/core/pipeline.go#L51-L60>)
 
 InputSet is the complete set of external inputs for one pipeline run. Files are intentionally generic; Images and Documents are convenience representations used by the current attachment adapters. InputSet is an exported type in this package's public data model.
 
@@ -5623,7 +6192,7 @@ func StreamComplete(ctx context.Context, endpoint string, req *ChatRequest, out 
 StreamComplete sends a streaming completion request and writes streamed text to out.
 
 <a name="LogConfig"></a>
-## type [LogConfig](<https://github.com/mwiater/induction/blob/main/internal/core/config.go#L41-L52>)
+## type [LogConfig](<https://github.com/mwiater/induction/blob/main/internal/core/config.go#L43-L54>)
 
 LogConfig controls application log destination and formatting. LogConfig is an exported type in this package's public data model.
 
@@ -5643,7 +6212,7 @@ type LogConfig struct {
 ```
 
 <a name="Logger"></a>
-## type [Logger](<https://github.com/mwiater/induction/blob/main/internal/core/client.go#L81-L83>)
+## type [Logger](<https://github.com/mwiater/induction/blob/main/internal/core/client.go#L86-L88>)
 
 Logger is the logging contract used by Induction. The standard library's log.Logger satisfies this interface, as do many application log adapters. Logger is an exported type in this package's public data model.
 
@@ -5672,7 +6241,7 @@ type MCPApprovalFunc func(context.Context, MCPTool, json.RawMessage) (bool, erro
 ```
 
 <a name="MCPServerConfig"></a>
-## type [MCPServerConfig](<https://github.com/mwiater/induction/blob/main/internal/core/config.go#L82-L89>)
+## type [MCPServerConfig](<https://github.com/mwiater/induction/blob/main/internal/core/config.go#L84-L91>)
 
 MCPServerConfig describes a remote Model Context Protocol server. Allow is an explicit server\-level allowlist switch; disabled entries are never contacted or exposed to a model. MCPServerConfig describes one configured Model Context Protocol server. MCPServerConfig is an exported type in this package's public data model.
 
@@ -5773,6 +6342,138 @@ type ModelCatalogEntry struct {
 }
 ```
 
+<a name="ModelFit"></a>
+## type [ModelFit](<https://github.com/mwiater/induction/blob/main/internal/core/model_fit.go#L34-L40>)
+
+ModelFit is the persisted, historical source of truth used by model fitting.
+
+```go
+type ModelFit struct {
+    SchemaVersion int                `json:"schema_version"`
+    GeneratedAt   time.Time          `json:"generated_at"`
+    Source        ModelFitSource     `json:"source"`
+    Shapes        []ModelFitShape    `json:"shapes"`
+    Statistics    ModelFitStatistics `json:"statistics"`
+}
+```
+
+<a name="BuildModelFit"></a>
+### func [BuildModelFit](<https://github.com/mwiater/induction/blob/main/internal/core/model_fit.go#L104>)
+
+```go
+func BuildModelFit(options ModelFitOptions) (*ModelFit, error)
+```
+
+BuildModelFit scans persisted sessions and produces a deterministic model\-fit index.
+
+<a name="ModelFitCandidate"></a>
+## type [ModelFitCandidate](<https://github.com/mwiater/induction/blob/main/internal/core/model_fit.go#L67-L87>)
+
+
+
+```go
+type ModelFitCandidate struct {
+    Model              string     `json:"model"`
+    SuccessfulRuns     int        `json:"successful_runs"`
+    FailedRuns         int        `json:"failed_runs"`
+    SuccessRate        float64    `json:"success_rate"`
+    MedianGeneratedTPS float64    `json:"median_generated_tps,omitempty"`
+    MedianDurationMS   float64    `json:"median_duration_ms,omitempty"`
+    MedianPromptBytes  int        `json:"median_prompt_bytes,omitempty"`
+    MedianPromptTPS    float64    `json:"median_prompt_tps,omitempty"`
+    MedianTTFTMS       float64    `json:"median_ttft_ms,omitempty"`
+    P90DurationMS      float64    `json:"p90_duration_ms,omitempty"`
+    ValidJSONRuns      int        `json:"valid_json_runs,omitempty"`
+    InvalidJSONRuns    int        `json:"invalid_json_runs,omitempty"`
+    FormatSuccessRate  float64    `json:"format_success_rate,omitempty"`
+    Score              float64    `json:"score,omitempty"`
+    MetricCoverage     float64    `json:"metric_coverage"`
+    Recommended        bool       `json:"recommended"`
+    FirstObservedAt    *time.Time `json:"first_observed_at,omitempty"`
+    LastObservedAt     *time.Time `json:"last_observed_at,omitempty"`
+    Confidence         string     `json:"confidence"`
+}
+```
+
+<a name="ModelFitOptions"></a>
+## type [ModelFitOptions](<https://github.com/mwiater/induction/blob/main/internal/core/model_fit.go#L15-L23>)
+
+ModelFitOptions controls historical model\-fit generation.
+
+```go
+type ModelFitOptions struct {
+    SessionsDirectory string
+    OutputPath        string
+    // Objective controls candidate ranking: balanced, reliability, latency, or throughput.
+    Objective string
+    // MinObservations is the minimum evidence required for a candidate to be recommended.
+    MinObservations int
+    Progress        func(ModelFitProgress)
+}
+```
+
+<a name="ModelFitProgress"></a>
+## type [ModelFitProgress](<https://github.com/mwiater/induction/blob/main/internal/core/model_fit.go#L26-L31>)
+
+ModelFitProgress describes one observable phase of model\-fit generation.
+
+```go
+type ModelFitProgress struct {
+    Phase   string
+    Current int
+    Total   int
+    Message string
+}
+```
+
+<a name="ModelFitShape"></a>
+## type [ModelFitShape](<https://github.com/mwiater/induction/blob/main/internal/core/model_fit.go#L54-L66>)
+
+ModelFitShape is a normalized pipeline\-step signature and its ranked models.
+
+```go
+type ModelFitShape struct {
+    ShapeKey         string              `json:"shape_key"`
+    InputType        string              `json:"input_type"`
+    OutputType       string              `json:"output_type"`
+    TaskMode         string              `json:"task_mode"`
+    ToolMode         string              `json:"tool_mode"`
+    ToolAvailability string              `json:"tool_availability"`
+    AttachmentCount  int                 `json:"attachment_count"`
+    PromptSize       string              `json:"prompt_size"`
+    FirstObservedAt  *time.Time          `json:"first_observed_at,omitempty"`
+    LastObservedAt   *time.Time          `json:"last_observed_at,omitempty"`
+    Models           []ModelFitCandidate `json:"models"`
+}
+```
+
+<a name="ModelFitSource"></a>
+## type [ModelFitSource](<https://github.com/mwiater/induction/blob/main/internal/core/model_fit.go#L41-L46>)
+
+
+
+```go
+type ModelFitSource struct {
+    SessionsDirectory string `json:"sessions_directory"`
+    FilesScanned      int    `json:"files_scanned"`
+    FilesLoaded       int    `json:"files_loaded"`
+    FilesInvalid      int    `json:"files_invalid"`
+}
+```
+
+<a name="ModelFitStatistics"></a>
+## type [ModelFitStatistics](<https://github.com/mwiater/induction/blob/main/internal/core/model_fit.go#L47-L51>)
+
+
+
+```go
+type ModelFitStatistics struct {
+    SnapshotsScanned    int `json:"snapshots_scanned"`
+    SuccessfulSnapshots int `json:"successful_snapshots"`
+    FailedSnapshots     int `json:"failed_snapshots"`
+}
+```
+
 <a name="ModelInspection"></a>
 ## type [ModelInspection](<https://github.com/mwiater/induction/blob/main/internal/core/inspect.go#L78-L103>)
 
@@ -5835,7 +6536,7 @@ type ModelLoadProgress = modelLoadProgress
 ```
 
 <a name="ModelManagerConfig"></a>
-## type [ModelManagerConfig](<https://github.com/mwiater/induction/blob/main/internal/core/config.go#L56-L75>)
+## type [ModelManagerConfig](<https://github.com/mwiater/induction/blob/main/internal/core/config.go#L58-L77>)
 
 ModelManagerConfig controls model discovery and local model storage. ModelManagerConfig is an exported type in this package's public data model.
 
@@ -5863,7 +6564,7 @@ type ModelManagerConfig struct {
 ```
 
 <a name="ModelManagerConfig.NormalizeAndValidate"></a>
-### func \(\*ModelManagerConfig\) [NormalizeAndValidate](<https://github.com/mwiater/induction/blob/main/internal/core/config.go#L249>)
+### func \(\*ModelManagerConfig\) [NormalizeAndValidate](<https://github.com/mwiater/induction/blob/main/internal/core/config.go#L331>)
 
 ```go
 func (c *ModelManagerConfig) NormalizeAndValidate() error
@@ -6048,7 +6749,7 @@ func GenerateSnapshot(ctx context.Context, endpoint string, req *ChatRequest, op
 GenerateSnapshot fetches telemetry for the requested model using a convenience client.
 
 <a name="Pipeline"></a>
-## type [Pipeline](<https://github.com/mwiater/induction/blob/main/internal/core/pipeline.go#L12-L28>)
+## type [Pipeline](<https://github.com/mwiater/induction/blob/main/internal/core/pipeline.go#L13-L31>)
 
 Pipeline describes an ordered sequence of chat turns. Pipeline is an exported type in this package's public data model.
 
@@ -6069,11 +6770,13 @@ type Pipeline struct {
     // FilePath is the source file used to load this pipeline. It is kept out
     // of the YAML representation and is used by the console UI for status.
     FilePath string `yaml:"-"`
+    // ConfigurationSource records the immutable source snapshot used to load the pipeline.
+    ConfigurationSource *PipelineConfigurationSource `yaml:"-" json:"configurationSource,omitempty"`
 }
 ```
 
 <a name="LoadPipeline"></a>
-### func [LoadPipeline](<https://github.com/mwiater/induction/blob/main/internal/core/pipeline_load.go#L17>)
+### func [LoadPipeline](<https://github.com/mwiater/induction/blob/main/internal/core/pipeline_load.go#L19>)
 
 ```go
 func LoadPipeline(path string) (*Pipeline, error)
@@ -6081,8 +6784,17 @@ func LoadPipeline(path string) (*Pipeline, error)
 
 LoadPipeline reads, validates, and normalizes a pipeline. Attachment paths are resolved relative to the pipeline file.
 
+<a name="LoadPipelineWithConfig"></a>
+### func [LoadPipelineWithConfig](<https://github.com/mwiater/induction/blob/main/internal/core/pipeline_load.go#L38>)
+
+```go
+func LoadPipelineWithConfig(path string, cfg *Config) (*Pipeline, error)
+```
+
+LoadPipelineWithConfig loads a pipeline using an already loaded global config. It is used by callers that support a non\-default induction.yaml path.
+
 <a name="Pipeline.Validate"></a>
-### func \(\*Pipeline\) [Validate](<https://github.com/mwiater/induction/blob/main/internal/core/pipeline_load.go#L61>)
+### func \(\*Pipeline\) [Validate](<https://github.com/mwiater/induction/blob/main/internal/core/pipeline_load.go#L154>)
 
 ```go
 func (p *Pipeline) Validate() error
@@ -6116,6 +6828,26 @@ type PipelineArtifact struct {
 }
 ```
 
+<a name="PipelineConfigurationSource"></a>
+## type [PipelineConfigurationSource](<https://github.com/mwiater/induction/blob/main/internal/core/pipeline.go#L34-L45>)
+
+PipelineConfigurationSource records source provenance and the exact YAML snapshot.
+
+```go
+type PipelineConfigurationSource struct {
+    Type               string     `json:"type"`
+    Reference          string     `json:"reference"`
+    CanonicalReference string     `json:"canonicalReference"`
+    RecordID           string     `json:"recordId,omitempty"`
+    Name               string     `json:"name,omitempty"`
+    Version            int        `json:"version,omitempty"`
+    UpdatedAt          *time.Time `json:"updatedAt,omitempty"`
+    SHA256             string     `json:"sha256"`
+    ResourceBaseDir    string     `json:"resourceBaseDir,omitempty"`
+    YAMLSnapshot       string     `json:"yamlSnapshot"`
+}
+```
+
 <a name="PipelineItemResult"></a>
 ## type [PipelineItemResult](<https://github.com/mwiater/induction/blob/main/internal/core/pipeline_executor.go#L15-L18>)
 
@@ -6135,7 +6867,7 @@ type PipelineItemResult struct {
 func RunPipelineItem(ctx context.Context, client *Client, pipeline *Pipeline, input InputSet) (*PipelineItemResult, error)
 ```
 
-RunPipelineItem executes every step for one input set in order. It shares the same reference rendering, attachment preparation, request construction, model loading, and inference path used by the console pipeline runner, but keeps all intermediate state in memory for callers such as appliances.
+RunPipelineItem executes every step for one input set in order. It shares the same reference rendering, attachment preparation, request construction, model loading, and inference path used by the console pipeline runner, but keeps all intermediate state in memory for programmatic callers.
 
 <a name="RunPipelineItemWithObserver"></a>
 ### func [RunPipelineItemWithObserver](<https://github.com/mwiater/induction/blob/main/internal/core/pipeline_executor.go#L55>)
@@ -6144,10 +6876,10 @@ RunPipelineItem executes every step for one input set in order. It shares the sa
 func RunPipelineItemWithObserver(ctx context.Context, client *Client, pipeline *Pipeline, input InputSet, observer PipelineStepObserver) (*PipelineItemResult, error)
 ```
 
-RunPipelineItemWithObserver is RunPipelineItem with a non\-persistent, non\-sensitive progress callback for appliance logging and other callers.
+RunPipelineItemWithObserver is RunPipelineItem with a non\-persistent, non\-sensitive progress callback for logging and other callers.
 
 <a name="PipelineParameters"></a>
-## type [PipelineParameters](<https://github.com/mwiater/induction/blob/main/internal/core/pipeline.go#L282-L309>)
+## type [PipelineParameters](<https://github.com/mwiater/induction/blob/main/internal/core/pipeline.go#L299-L326>)
 
 PipelineParameters contains the generation parameter overrides supported by the inference CLI. Nil fields preserve the model/server defaults. PipelineParameters is an exported type in this package's public data model.
 
@@ -6183,7 +6915,7 @@ type PipelineParameters struct {
 ```
 
 <a name="PipelineQuality"></a>
-## type [PipelineQuality](<https://github.com/mwiater/induction/blob/main/internal/core/pipeline.go#L114-L127>)
+## type [PipelineQuality](<https://github.com/mwiater/induction/blob/main/internal/core/pipeline.go#L131-L144>)
 
 PipelineQuality is a lightweight contract for generated text. Failed contracts are retried by the pipeline runner before the output is exposed to later steps or persisted as an artifact. PipelineQuality is an exported type in this package's public data model.
 
@@ -6255,7 +6987,7 @@ type PipelineRetry struct {
 ```
 
 <a name="PipelineStep"></a>
-## type [PipelineStep](<https://github.com/mwiater/induction/blob/main/internal/core/pipeline.go#L63-L108>)
+## type [PipelineStep](<https://github.com/mwiater/induction/blob/main/internal/core/pipeline.go#L80-L125>)
 
 PipelineStep describes one automatically submitted turn. PipelineStep is an exported type in this package's public data model.
 
@@ -6399,6 +7131,25 @@ type PipelineValidationRule struct {
 }
 ```
 
+<a name="PostgresSourceConfig"></a>
+## type [PostgresSourceConfig](<https://github.com/mwiater/induction/blob/main/internal/core/config.go#L101-L111>)
+
+PostgresSourceConfig configures read\-only pipeline retrieval from PostgreSQL.
+
+```go
+type PostgresSourceConfig struct {
+    Enabled               bool     `yaml:"enabled"`
+    ConnectionString      string   `yaml:"connectionString"`
+    WriteConnectionString string   `yaml:"writeConnectionString"`
+    ConnectionStringEnv   string   `yaml:"connectionStringEnv"`
+    Schema                string   `yaml:"schema"`
+    Table                 string   `yaml:"table"`
+    ConnectionTimeout     Duration `yaml:"connectionTimeout"`
+    QueryTimeout          Duration `yaml:"queryTimeout"`
+    ResourceBaseDir       string   `yaml:"resourceBaseDir"`
+}
+```
+
 <a name="PropsData"></a>
 ## type [PropsData](<https://github.com/mwiater/induction/blob/main/internal/core/models.go#L410-L417>)
 
@@ -6506,7 +7257,7 @@ type ReasoningCutoffSnapshot struct {
 ```
 
 <a name="ResourceBudgetConfig"></a>
-## type [ResourceBudgetConfig](<https://github.com/mwiater/induction/blob/main/internal/core/config.go#L93-L96>)
+## type [ResourceBudgetConfig](<https://github.com/mwiater/induction/blob/main/internal/core/config.go#L95-L98>)
 
 ResourceBudgetConfig contains global inference resource policies. ResourceBudgetConfig is an exported type in this package's public data model.
 
@@ -6716,6 +7467,174 @@ func CleanSessionsIncludingFailed(directory string) (SessionCleanupResult, error
 
 CleanSessionsIncludingFailed removes the same sessions as CleanSessions and also removes valid sessions that contain a recorded error.
 
+<a name="SessionSummary"></a>
+## type [SessionSummary](<https://github.com/mwiater/induction/blob/main/internal/core/session_summary.go#L22-L35>)
+
+SessionSummary is a deterministic inventory and operational summary of persisted inference data.
+
+```go
+type SessionSummary struct {
+    GeneratedAt            time.Time                    `json:"generated_at"`
+    Sessions               SessionSummarySessions       `json:"sessions"`
+    Batches                SessionSummaryBatches        `json:"batches"`
+    Artifacts              SessionSummaryArtifacts      `json:"artifacts"`
+    Pipelines              []SessionSummaryPipeline     `json:"pipelines,omitempty"`
+    Models                 []SessionSummaryModel        `json:"models,omitempty"`
+    TopModels              []SessionSummaryModel        `json:"top_models,omitempty"`
+    CatalogModels          []SessionSummaryCatalogModel `json:"catalog_models,omitempty"`
+    UnderrepresentedModels []SessionSummaryCatalogModel `json:"underrepresented_models,omitempty"`
+    Failures               []SessionSummaryFailure      `json:"failures,omitempty"`
+    Reconciliation         SessionSummaryReconciliation `json:"reconciliation"`
+    Issues                 []string                     `json:"issues,omitempty"`
+}
+```
+
+<a name="BuildSessionSummary"></a>
+### func [BuildSessionSummary](<https://github.com/mwiater/induction/blob/main/internal/core/session_summary.go#L105>)
+
+```go
+func BuildSessionSummary(options SessionSummaryOptions) (*SessionSummary, error)
+```
+
+BuildSessionSummary scans sessions, batches, and pipeline artifacts without contacting an inference server.
+
+<a name="SessionSummaryArtifacts"></a>
+## type [SessionSummaryArtifacts](<https://github.com/mwiater/induction/blob/main/internal/core/session_summary.go#L63-L68>)
+
+
+
+```go
+type SessionSummaryArtifacts struct {
+    Runs   int            `json:"runs"`
+    Files  int            `json:"files"`
+    Bytes  int64          `json:"bytes"`
+    ByName map[string]int `json:"by_name"`
+}
+```
+
+<a name="SessionSummaryBatches"></a>
+## type [SessionSummaryBatches](<https://github.com/mwiater/induction/blob/main/internal/core/session_summary.go#L50-L61>)
+
+
+
+```go
+type SessionSummaryBatches struct {
+    Files        int            `json:"files"`
+    Loaded       int            `json:"loaded"`
+    Invalid      int            `json:"invalid"`
+    Items        int            `json:"items"`
+    Completed    int            `json:"completed"`
+    Failed       int            `json:"failed"`
+    InvalidItems int            `json:"invalid_items"`
+    Bytes        int64          `json:"bytes"`
+    ByStatus     map[string]int `json:"by_status"`
+    ByPipeline   map[string]int `json:"by_pipeline"`
+}
+```
+
+<a name="SessionSummaryCatalogModel"></a>
+## type [SessionSummaryCatalogModel](<https://github.com/mwiater/induction/blob/main/internal/core/session_summary.go#L87-L92>)
+
+
+
+```go
+type SessionSummaryCatalogModel struct {
+    Name          string `json:"name"`
+    Sessions      int    `json:"sessions"`
+    PipelineSteps int    `json:"pipeline_steps"`
+    Uses          int    `json:"uses"`
+}
+```
+
+<a name="SessionSummaryFailure"></a>
+## type [SessionSummaryFailure](<https://github.com/mwiater/induction/blob/main/internal/core/session_summary.go#L94-L97>)
+
+
+
+```go
+type SessionSummaryFailure struct {
+    Class string `json:"class"`
+    Count int    `json:"count"`
+}
+```
+
+<a name="SessionSummaryModel"></a>
+## type [SessionSummaryModel](<https://github.com/mwiater/induction/blob/main/internal/core/session_summary.go#L79-L85>)
+
+
+
+```go
+type SessionSummaryModel struct {
+    Name          string `json:"name"`
+    Sessions      int    `json:"sessions"`
+    PipelineSteps int    `json:"pipeline_steps"`
+    Uses          int    `json:"uses"`
+    Errors        int    `json:"errors"`
+}
+```
+
+<a name="SessionSummaryOptions"></a>
+## type [SessionSummaryOptions](<https://github.com/mwiater/induction/blob/main/internal/core/session_summary.go#L14-L19>)
+
+SessionSummaryOptions selects the persisted inference\-data directories to scan.
+
+```go
+type SessionSummaryOptions struct {
+    SessionsDirectory  string
+    BatchesDirectory   string
+    ArtifactsDirectory string
+    ModelCatalogPath   string
+}
+```
+
+<a name="SessionSummaryPipeline"></a>
+## type [SessionSummaryPipeline](<https://github.com/mwiater/induction/blob/main/internal/core/session_summary.go#L70-L77>)
+
+
+
+```go
+type SessionSummaryPipeline struct {
+    Name        string    `json:"name"`
+    Model       string    `json:"model"`
+    Count       int       `json:"count"`
+    Errors      int       `json:"errors"`
+    Snapshots   int       `json:"snapshots"`
+    LastUpdated time.Time `json:"last_updated,omitempty"`
+}
+```
+
+<a name="SessionSummaryReconciliation"></a>
+## type [SessionSummaryReconciliation](<https://github.com/mwiater/induction/blob/main/internal/core/session_summary.go#L99-L102>)
+
+
+
+```go
+type SessionSummaryReconciliation struct {
+    ArtifactRunsWithoutSessions int `json:"artifact_runs_without_sessions"`
+    SessionsWithoutArtifactRuns int `json:"sessions_without_artifact_runs"`
+}
+```
+
+<a name="SessionSummarySessions"></a>
+## type [SessionSummarySessions](<https://github.com/mwiater/induction/blob/main/internal/core/session_summary.go#L37-L48>)
+
+
+
+```go
+type SessionSummarySessions struct {
+    Files            int            `json:"files"`
+    Loaded           int            `json:"loaded"`
+    Invalid          int            `json:"invalid"`
+    Errors           int            `json:"errors"`
+    Snapshots        int            `json:"snapshots"`
+    Messages         int            `json:"messages"`
+    Bytes            int64          `json:"bytes"`
+    FinalOutputBytes int64          `json:"final_output_bytes"`
+    InputTypes       map[string]int `json:"input_types"`
+    Types            map[string]int `json:"types"`
+}
+```
+
 <a name="SlotsData"></a>
 ## type [SlotsData](<https://github.com/mwiater/induction/blob/main/internal/core/models.go#L421>)
 
@@ -6809,7 +7728,7 @@ type SnapshotWorkloadTelemetry struct {
 ```
 
 <a name="StepOutputConfig"></a>
-## type [StepOutputConfig](<https://github.com/mwiater/induction/blob/main/internal/core/pipeline.go#L132-L145>)
+## type [StepOutputConfig](<https://github.com/mwiater/induction/blob/main/internal/core/pipeline.go#L149-L162>)
 
 StepOutputConfig describes a persisted structured result. The legacy responseFormat/jsonSchema fields remain supported for existing pipelines. StepOutputConfig is an exported type in this package's public data model.
 
@@ -6958,7 +7877,7 @@ type UploadedFile struct {
 ```
 
 <a name="WhenCondition"></a>
-## type [WhenCondition](<https://github.com/mwiater/induction/blob/main/internal/core/pipeline.go#L184-L197>)
+## type [WhenCondition](<https://github.com/mwiater/induction/blob/main/internal/core/pipeline.go#L201-L214>)
 
 WhenCondition gates a pipeline step on an earlier decision result. WhenCondition is an exported type in this package's public data model.
 
@@ -6976,6 +7895,497 @@ type WhenCondition struct {
     MinScore *float64 `yaml:"minScore,omitempty"`
     // MaxScore stores the value represented by this member.
     MaxScore *float64 `yaml:"maxScore,omitempty"`
+}
+```
+
+# evals
+
+```go
+import "github.com/mwiater/induction/internal/evals"
+```
+
+Package evals discovers and stores structured Hugging Face model evaluations.
+
+## Index
+
+- [Constants](<#constants>)
+- [Variables](<#variables>)
+- [func CanonicalBenchmarkFamily\(e Evaluation\) string](<#CanonicalBenchmarkFamily>)
+- [func ComparisonSignature\(e Evaluation\) \(signature string, comparable bool\)](<#ComparisonSignature>)
+- [func DashboardProjection\(r \*Registry\) \(json.RawMessage, error\)](<#DashboardProjection>)
+- [func DefaultEvidenceWeights\(\) map\[string\]float64](<#DefaultEvidenceWeights>)
+- [func InspectRepository\(ctx context.Context, hub ModelInfoClient, repositoryID string\) \(\[\]EvaluationRef, map\[string\]Evaluation, \[\]LineageEdge, error\)](<#InspectRepository>)
+- [func InspectRepositoryWithOptions\(ctx context.Context, hub ModelInfoClient, repositoryID string, allowedFamilies map\[string\]struct\{\}\) \(\[\]EvaluationRef, map\[string\]Evaluation, \[\]LineageEdge, error\)](<#InspectRepositoryWithOptions>)
+- [func ResolveBenchmarkFamilies\(values \[\]string\) \(map\[string\]struct\{\}, error\)](<#ResolveBenchmarkFamilies>)
+- [func ResolveModelPath\(modelPath string, roots \[\]string\) \(repo, artifact string, err error\)](<#ResolveModelPath>)
+- [func SortedBenchmarkFamilies\(values map\[string\]struct\{\}\) \[\]string](<#SortedBenchmarkFamilies>)
+- [func StableEvaluationID\(e Evaluation\) string](<#StableEvaluationID>)
+- [func ValidateMetricCatalog\(\) error](<#ValidateMetricCatalog>)
+- [func WeightedUtility\(e Evaluation, ref EvaluationRef, weights map\[string\]float64\) \(float64, bool, string\)](<#WeightedUtility>)
+- [type Evaluation](<#Evaluation>)
+- [type EvaluationRef](<#EvaluationRef>)
+- [type LineageEdge](<#LineageEdge>)
+- [type Metadata](<#Metadata>)
+- [type MetricRule](<#MetricRule>)
+- [type Model](<#Model>)
+- [type ModelInfoClient](<#ModelInfoClient>)
+- [type Progress](<#Progress>)
+- [type ProgressFunc](<#ProgressFunc>)
+- [type Registry](<#Registry>)
+  - [func Load\(path string\) \(\*Registry, error\)](<#Load>)
+  - [func Migrate\(ctx context.Context, path string, now func\(\) time.Time\) \(\*Registry, error\)](<#Migrate>)
+  - [func NewRegistry\(now time.Time\) \*Registry](<#NewRegistry>)
+  - [func Sync\(ctx context.Context, endpoint, destination string, client \*http.Client, hub ModelInfoClient, now func\(\) time.Time, modelRoots ...string\) \(\*Registry, error\)](<#Sync>)
+  - [func SyncWithOptions\(ctx context.Context, endpoint, destination string, client \*http.Client, hub ModelInfoClient, now func\(\) time.Time, progress ProgressFunc, options SyncOptions, modelRoots ...string\) \(\*Registry, error\)](<#SyncWithOptions>)
+  - [func SyncWithProgress\(ctx context.Context, endpoint, destination string, client \*http.Client, hub ModelInfoClient, now func\(\) time.Time, progress ProgressFunc, modelRoots ...string\) \(\*Registry, error\)](<#SyncWithProgress>)
+  - [func \(r \*Registry\) Validate\(\) error](<#Registry.Validate>)
+- [type Repository](<#Repository>)
+- [type StructuredEvaluationClient](<#StructuredEvaluationClient>)
+- [type SyncOptions](<#SyncOptions>)
+
+
+## Constants
+
+<a name="MetricCatalogVersion"></a>MetricCatalogVersion changes only when documented benchmark rules change.
+
+```go
+const MetricCatalogVersion = "2"
+```
+
+<a name="SchemaVersion"></a>
+
+```go
+const SchemaVersion = 2
+```
+
+## Variables
+
+<a name="SupportedBenchmarkFamilies"></a>SupportedBenchmarkFamilies is the stable user\-facing vocabulary accepted by induction.yaml's evalsToInclude setting.
+
+```go
+var SupportedBenchmarkFamilies = []string{
+    "swe-bench",
+    "gpqa",
+    "mmlu-pro",
+    "hle",
+    "terminal-bench",
+    "extractbench",
+    "ifbench",
+    "kev",
+    "typed-decisions",
+}
+```
+
+<a name="CanonicalBenchmarkFamily"></a>
+## func [CanonicalBenchmarkFamily](<https://github.com/mwiater/induction/blob/main/internal/evals/allowlist.go#L51>)
+
+```go
+func CanonicalBenchmarkFamily(e Evaluation) string
+```
+
+CanonicalBenchmarkFamily resolves an evaluation's exact source identity to the stable family vocabulary. Unknown datasets intentionally remain empty; they are not guessed from score magnitude or generic task text.
+
+<a name="ComparisonSignature"></a>
+## func [ComparisonSignature](<https://github.com/mwiater/induction/blob/main/internal/evals/comparison.go#L16>)
+
+```go
+func ComparisonSignature(e Evaluation) (signature string, comparable bool)
+```
+
+ComparisonSignature separates benchmark, metric and protocol identities. A false comparable result means the signature is useful for raw browsing only; unknown protocols never form an automatic cross\-model leaderboard.
+
+<a name="DashboardProjection"></a>
+## func [DashboardProjection](<https://github.com/mwiater/induction/blob/main/internal/evals/compact.go#L260>)
+
+```go
+func DashboardProjection(r *Registry) (json.RawMessage, error)
+```
+
+DashboardProjection exposes compact presentation fields without raw source payloads, local absolute paths, lifecycle hashes, or duplicate references.
+
+<a name="DefaultEvidenceWeights"></a>
+## func [DefaultEvidenceWeights](<https://github.com/mwiater/induction/blob/main/internal/evals/comparison.go#L9>)
+
+```go
+func DefaultEvidenceWeights() map[string]float64
+```
+
+DefaultEvidenceWeights returns the dashboard's adjustable confidence heuristics.
+
+<a name="InspectRepository"></a>
+## func [InspectRepository](<https://github.com/mwiater/induction/blob/main/internal/evals/registry.go#L626>)
+
+```go
+func InspectRepository(ctx context.Context, hub ModelInfoClient, repositoryID string) ([]EvaluationRef, map[string]Evaluation, []LineageEdge, error)
+```
+
+InspectRepository collects one Hub repository without reading or writing a registry.
+
+<a name="InspectRepositoryWithOptions"></a>
+## func [InspectRepositoryWithOptions](<https://github.com/mwiater/induction/blob/main/internal/evals/registry.go#L632>)
+
+```go
+func InspectRepositoryWithOptions(ctx context.Context, hub ModelInfoClient, repositoryID string, allowedFamilies map[string]struct{}) ([]EvaluationRef, map[string]Evaluation, []LineageEdge, error)
+```
+
+InspectRepositoryWithOptions collects one repository using the same configured benchmark\-family filtering as a full synchronization.
+
+<a name="ResolveBenchmarkFamilies"></a>
+## func [ResolveBenchmarkFamilies](<https://github.com/mwiater/induction/blob/main/internal/evals/allowlist.go#L26>)
+
+```go
+func ResolveBenchmarkFamilies(values []string) (map[string]struct{}, error)
+```
+
+ResolveBenchmarkFamilies validates and canonicalizes configured family names. Matching is case\-insensitive and accepts underscores in place of hyphens, while the returned keys always use the documented canonical spelling.
+
+<a name="ResolveModelPath"></a>
+## func [ResolveModelPath](<https://github.com/mwiater/induction/blob/main/internal/evals/registry.go#L233>)
+
+```go
+func ResolveModelPath(modelPath string, roots []string) (repo, artifact string, err error)
+```
+
+ResolveModelPath maps a server\-authoritative model path to a repository and artifact.
+
+<a name="SortedBenchmarkFamilies"></a>
+## func [SortedBenchmarkFamilies](<https://github.com/mwiater/induction/blob/main/internal/evals/allowlist.go#L107>)
+
+```go
+func SortedBenchmarkFamilies(values map[string]struct{}) []string
+```
+
+SortedBenchmarkFamilies returns a deterministic display order for resolved family names.
+
+<a name="StableEvaluationID"></a>
+## func [StableEvaluationID](<https://github.com/mwiater/induction/blob/main/internal/evals/registry.go#L277>)
+
+```go
+func StableEvaluationID(e Evaluation) string
+```
+
+StableEvaluationID returns the content\-independent identity hash for a score.
+
+<a name="ValidateMetricCatalog"></a>
+## func [ValidateMetricCatalog](<https://github.com/mwiater/induction/blob/main/internal/evals/metric_catalog.go#L34>)
+
+```go
+func ValidateMetricCatalog() error
+```
+
+ValidateMetricCatalog rejects duplicate or ambiguous exact selectors.
+
+<a name="WeightedUtility"></a>
+## func [WeightedUtility](<https://github.com/mwiater/induction/blob/main/internal/evals/comparison.go#L27>)
+
+```go
+func WeightedUtility(e Evaluation, ref EvaluationRef, weights map[string]float64) (float64, bool, string)
+```
+
+WeightedUtility normalizes a documented bounded score before applying attribution confidence. It never changes the source metric value.
+
+<a name="Evaluation"></a>
+## type [Evaluation](<https://github.com/mwiater/induction/blob/main/internal/evals/registry.go#L114-L155>)
+
+Evaluation is a normalized structured score.
+
+```go
+type Evaluation struct {
+    EvaluationID        string         `json:"evaluation_id"`
+    SourceRepository    string         `json:"source_repository"`
+    SourceType          string         `json:"source_type"`
+    SourceLocator       string         `json:"source_locator"`
+    SourceURL           string         `json:"source_url"`
+    SubmissionURL       *string        `json:"submission_url,omitempty"`
+    SourceRevision      *string        `json:"source_revision"`
+    EvaluatedModel      *string        `json:"evaluated_model"`
+    EvaluatedRepository *string        `json:"evaluated_repository"`
+    DatasetID           string         `json:"dataset_id"`
+    BenchmarkFamily     string         `json:"benchmark_family,omitempty"`
+    DatasetName         *string        `json:"dataset_name"`
+    DatasetRevision     *string        `json:"dataset_revision"`
+    TaskID              *string        `json:"task_id"`
+    DatasetConfig       *string        `json:"dataset_config"`
+    DatasetSplit        *string        `json:"dataset_split"`
+    MetricName          *string        `json:"metric_name"`
+    MetricValue         any            `json:"metric_value"`
+    MetricUnit          *string        `json:"metric_unit"`
+    MetricDirection     *string        `json:"metric_direction"`
+    MetricMin           *float64       `json:"metric_min"`
+    MetricMax           *float64       `json:"metric_max"`
+    EvaluationConfig    map[string]any `json:"evaluation_config"`
+    Evaluator           *string        `json:"evaluator"`
+    EvaluationDate      *string        `json:"evaluation_date"`
+    Notes               *string        `json:"notes"`
+    Verified            *bool          `json:"verified"`
+    Community           *bool          `json:"community"`
+    PullRequest         *string        `json:"pull_request"`
+    RawData             map[string]any `json:"raw_data"`
+    SourceExtra         map[string]any `json:"source_extra,omitempty"`
+    Submitter           *string        `json:"submitter,omitempty"`
+    MetricRuleID        *string        `json:"metric_rule_id,omitempty"`
+    MetadataIssue       string         `json:"metadata_issue,omitempty"`
+    ProtocolSignature   *string        `json:"protocol_signature,omitempty"`
+    ContentHash         string         `json:"content_hash"`
+    Status              string         `json:"status"`
+    FirstDiscovered     time.Time      `json:"first_discovered"`
+    LastUpdated         time.Time      `json:"last_updated"`
+    WithdrawnAt         *time.Time     `json:"withdrawn_at"`
+}
+```
+
+<a name="EvaluationRef"></a>
+## type [EvaluationRef](<https://github.com/mwiater/induction/blob/main/internal/evals/registry.go#L89-L99>)
+
+EvaluationRef attributes an evaluation to a local inventory model.
+
+```go
+type EvaluationRef struct {
+    EvaluationID        string         `json:"evaluation_id"`
+    Attribution         string         `json:"attribution"`
+    ExactModel          *bool          `json:"exact_model"`
+    IsBaseModel         *bool          `json:"is_base_model"`
+    EvaluatedRepository *string        `json:"evaluated_repository"`
+    LineageDepth        *int           `json:"lineage_depth"`
+    LineagePaths        [][]string     `json:"lineage_paths"`
+    Evidence            map[string]any `json:"evidence"`
+    Provisional         bool           `json:"provisional"`
+}
+```
+
+<a name="LineageEdge"></a>
+## type [LineageEdge](<https://github.com/mwiater/induction/blob/main/internal/evals/registry.go#L81-L86>)
+
+LineageEdge records an explicit parent declaration.
+
+```go
+type LineageEdge struct {
+    Child        string `json:"child"`
+    Parent       string `json:"parent"`
+    Relationship string `json:"relationship"`
+    Evidence     string `json:"evidence"`
+}
+```
+
+<a name="Metadata"></a>
+## type [Metadata](<https://github.com/mwiater/induction/blob/main/internal/evals/registry.go#L51-L55>)
+
+Metadata contains semantic registry timestamps.
+
+```go
+type Metadata struct {
+    CreatedAt      time.Time `json:"created_at"`
+    LastUpdated    time.Time `json:"last_updated"`
+    CatalogVersion string    `json:"catalog_version,omitempty"`
+}
+```
+
+<a name="MetricRule"></a>
+## type [MetricRule](<https://github.com/mwiater/induction/blob/main/internal/evals/metric_catalog.go#L12-L16>)
+
+MetricRule is an exact, evidence\-backed interpretation of one source metric.
+
+```go
+type MetricRule struct {
+    ID, DatasetID, TaskID, Selector, Name, Unit, Direction string
+    Min, Max                                               *float64
+    EvidenceURL, Explanation, Protocol                     string
+}
+```
+
+<a name="Model"></a>
+## type [Model](<https://github.com/mwiater/induction/blob/main/internal/evals/registry.go#L58-L78>)
+
+Model is one inventory identity and its current and historical evidence.
+
+```go
+type Model struct {
+    ModelID          string          `json:"model_id"`
+    ServerID         *string         `json:"server_id"`
+    ModelPath        *string         `json:"model_path"`
+    ArtifactPath     *string         `json:"artifact_path"`
+    ArtifactRevision *string         `json:"artifact_revision"`
+    ArtifactDigest   *string         `json:"artifact_digest"`
+    Quantization     *string         `json:"quantization"`
+    RepositoryID     *string         `json:"repository_id"`
+    ModelCardURL     *string         `json:"model_card_url"`
+    Active           bool            `json:"active"`
+    BaseModels       []LineageEdge   `json:"base_models"`
+    Lineage          []LineageEdge   `json:"lineage"`
+    EvaluationRefs   []EvaluationRef `json:"evaluation_refs"`
+    HistoricalRefs   []EvaluationRef `json:"historical_refs"`
+    EvaluationStatus string          `json:"evaluation_status"`
+    DiscoveryStatus  string          `json:"discovery_status"`
+    DiagnosticCodes  []string        `json:"diagnostic_codes"`
+    FirstDiscovered  time.Time       `json:"first_discovered"`
+    LastUpdated      time.Time       `json:"last_updated"`
+}
+```
+
+<a name="ModelInfoClient"></a>
+## type [ModelInfoClient](<https://github.com/mwiater/induction/blob/main/internal/evals/registry.go#L29-L31>)
+
+ModelInfoClient retrieves selected Hub model metadata using the hf CLI.
+
+```go
+type ModelInfoClient interface {
+    ModelInfo(context.Context, string, []string) (map[string]any, error)
+}
+```
+
+<a name="Progress"></a>
+## type [Progress](<https://github.com/mwiater/induction/blob/main/internal/evals/registry.go#L168-L182>)
+
+Progress reports a completed inventory model or a repository about to be queried. Counts are per inventory model; repository work can grow by lineage.
+
+```go
+type Progress struct {
+    Stage           string
+    Processed       int
+    Total           int
+    ModelID         string
+    RepositoryID    string
+    Status          string
+    DiscoveryStatus string
+    EvaluationCount int
+    LineageDepth    int
+    DiagnosticCodes []string
+    SourceState     string
+    AcceptedMetrics int
+    Error           string
+}
+```
+
+<a name="ProgressFunc"></a>
+## type [ProgressFunc](<https://github.com/mwiater/induction/blob/main/internal/evals/registry.go#L185>)
+
+ProgressFunc receives immutable, synchronous discovery updates.
+
+```go
+type ProgressFunc func(Progress)
+```
+
+<a name="Registry"></a>
+## type [Registry](<https://github.com/mwiater/induction/blob/main/internal/evals/registry.go#L40-L48>)
+
+Registry is the durable model\-evaluation snapshot.
+
+```go
+type Registry struct {
+    SchemaVersion  int                   `json:"schema_version"`
+    Metadata       Metadata              `json:"metadata"`
+    Models         map[string]Model      `json:"models"`
+    Repositories   map[string]Repository `json:"repositories"`
+    Evaluations    map[string]Evaluation `json:"evaluations"`
+    MigratedFromV1 bool                  `json:"-"`
+    CatalogChanged bool                  `json:"-"`
+}
+```
+
+<a name="Load"></a>
+### func [Load](<https://github.com/mwiater/induction/blob/main/internal/evals/registry.go#L1232>)
+
+```go
+func Load(path string) (*Registry, error)
+```
+
+Load reads and validates either supported registry version without writing.
+
+<a name="Migrate"></a>
+### func [Migrate](<https://github.com/mwiater/induction/blob/main/internal/evals/registry.go#L1237>)
+
+```go
+func Migrate(ctx context.Context, path string, now func() time.Time) (*Registry, error)
+```
+
+Migrate converts a validated v1 registry to v2 without contacting the Hub.
+
+<a name="NewRegistry"></a>
+### func [NewRegistry](<https://github.com/mwiater/induction/blob/main/internal/evals/registry.go#L188>)
+
+```go
+func NewRegistry(now time.Time) *Registry
+```
+
+NewRegistry returns a valid empty v1 registry.
+
+<a name="Sync"></a>
+### func [Sync](<https://github.com/mwiater/induction/blob/main/internal/evals/registry.go#L285>)
+
+```go
+func Sync(ctx context.Context, endpoint, destination string, client *http.Client, hub ModelInfoClient, now func() time.Time, modelRoots ...string) (*Registry, error)
+```
+
+Sync discovers direct structured evaluations for the current inventory and atomically stores a registry.
+
+<a name="SyncWithOptions"></a>
+### func [SyncWithOptions](<https://github.com/mwiater/induction/blob/main/internal/evals/registry.go#L305>)
+
+```go
+func SyncWithOptions(ctx context.Context, endpoint, destination string, client *http.Client, hub ModelInfoClient, now func() time.Time, progress ProgressFunc, options SyncOptions, modelRoots ...string) (*Registry, error)
+```
+
+SyncWithOptions discovers evaluations with optional model selection and dry run.
+
+<a name="SyncWithProgress"></a>
+### func [SyncWithProgress](<https://github.com/mwiater/induction/blob/main/internal/evals/registry.go#L291>)
+
+```go
+func SyncWithProgress(ctx context.Context, endpoint, destination string, client *http.Client, hub ModelInfoClient, now func() time.Time, progress ProgressFunc, modelRoots ...string) (*Registry, error)
+```
+
+SyncWithProgress synchronizes the registry while reporting model and repository discovery as each unit of work begins or completes.
+
+<a name="Registry.Validate"></a>
+### func \(\*Registry\) [Validate](<https://github.com/mwiater/induction/blob/main/internal/evals/registry.go#L194>)
+
+```go
+func (r *Registry) Validate() error
+```
+
+Validate checks schema version, required maps, enums, references and timestamps.
+
+<a name="Repository"></a>
+## type [Repository](<https://github.com/mwiater/induction/blob/main/internal/evals/registry.go#L102-L111>)
+
+Repository stores lineage and source state for a Hub repository.
+
+```go
+type Repository struct {
+    RepositoryID    string            `json:"repository_id"`
+    ModelCardURL    string            `json:"model_card_url"`
+    Revision        *string           `json:"revision"`
+    BaseModels      []LineageEdge     `json:"base_models"`
+    SourceStates    map[string]string `json:"source_states"`
+    EvaluationIDs   []string          `json:"evaluation_ids"`
+    FirstDiscovered time.Time         `json:"first_discovered"`
+    LastUpdated     time.Time         `json:"last_updated"`
+}
+```
+
+<a name="StructuredEvaluationClient"></a>
+## type [StructuredEvaluationClient](<https://github.com/mwiater/induction/blob/main/internal/evals/registry.go#L35-L37>)
+
+StructuredEvaluationClient retrieves repository .eval\_results files when the model\-info expansion does not contain a usable evaluation list.
+
+```go
+type StructuredEvaluationClient interface {
+    EvaluationMetadata(context.Context, string, ...string) (map[string]any, error)
+}
+```
+
+<a name="SyncOptions"></a>
+## type [SyncOptions](<https://github.com/mwiater/induction/blob/main/internal/evals/registry.go#L296-L302>)
+
+SyncOptions limits discovery to one local alias and optionally prevents writes.
+
+```go
+type SyncOptions struct {
+    ModelID string
+    DryRun  bool
+    // AllowedFamilies contains canonical benchmark family names. Nil means
+    // retain all discovered families for backwards compatibility.
+    AllowedFamilies map[string]struct{}
 }
 ```
 
@@ -7611,12 +9021,15 @@ Package modelmanager provides model search, download, verification, and runtime 
   - [func CheckDisk\(path string, size int64\) \(DiskPreflight, error\)](<#CheckDisk>)
 - [type DownloadRequest](<#DownloadRequest>)
 - [type FileInstallState](<#FileInstallState>)
+- [type FileVerification](<#FileVerification>)
 - [type FitClass](<#FitClass>)
 - [type FitEstimate](<#FitEstimate>)
   - [func EstimateFit\(artifact, ram, vram int64, overhead float64\) FitEstimate](<#EstimateFit>)
 - [type HFCLIClient](<#HFCLIClient>)
   - [func NewHFCLIClient\(configuredToken ...string\) \(\*HFCLIClient, error\)](<#NewHFCLIClient>)
+  - [func \(c \*HFCLIClient\) EvaluationMetadata\(ctx context.Context, modelID string, revision ...string\) \(map\[string\]any, error\)](<#HFCLIClient.EvaluationMetadata>)
   - [func \(c \*HFCLIClient\) ListFiles\(ctx context.Context, modelID string\) \(string, \[\]ModelFile, error\)](<#HFCLIClient.ListFiles>)
+  - [func \(c \*HFCLIClient\) ModelInfo\(ctx context.Context, modelID string, properties \[\]string\) \(map\[string\]any, error\)](<#HFCLIClient.ModelInfo>)
   - [func \(c \*HFCLIClient\) Search\(ctx context.Context, query string, limit int, provider string\) \(\[\]SearchResult, error\)](<#HFCLIClient.Search>)
 - [type HubClient](<#HubClient>)
 - [type Installation](<#Installation>)
@@ -7707,7 +9120,7 @@ func HashFile(ctx context.Context, path string) (string, error)
 HashFile computes the SHA\-256 digest of path while honoring ctx cancellation.
 
 <a name="InstallationMatches"></a>
-## func [InstallationMatches](<https://github.com/mwiater/induction/blob/main/internal/modelmanager/installed_tui.go#L316>)
+## func [InstallationMatches](<https://github.com/mwiater/induction/blob/main/internal/modelmanager/installed_tui.go#L324>)
 
 ```go
 func InstallationMatches(item Installation, model string) bool
@@ -7716,7 +9129,7 @@ func InstallationMatches(item Installation, model string) bool
 InstallationMatches reports whether item identifies model.
 
 <a name="InstallationModelID"></a>
-## func [InstallationModelID](<https://github.com/mwiater/induction/blob/main/internal/modelmanager/installed_tui.go#L301>)
+## func [InstallationModelID](<https://github.com/mwiater/induction/blob/main/internal/modelmanager/installed_tui.go#L309>)
 
 ```go
 func InstallationModelID(item Installation) string
@@ -7761,7 +9174,7 @@ func RecoverTransactions(modelsPath string) error
 RecoverTransactions completes or rolls back interrupted updates below modelsPath.
 
 <a name="RemoveInstallation"></a>
-## func [RemoveInstallation](<https://github.com/mwiater/induction/blob/main/internal/modelmanager/management.go#L121>)
+## func [RemoveInstallation](<https://github.com/mwiater/induction/blob/main/internal/modelmanager/management.go#L142>)
 
 ```go
 func RemoveInstallation(modelsPath string, item Installation) error
@@ -7770,7 +9183,7 @@ func RemoveInstallation(modelsPath string, item Installation) error
 RemoveInstallation removes the artifacts and manifest belonging to item.
 
 <a name="RunInstalledInteractive"></a>
-## func [RunInstalledInteractive](<https://github.com/mwiater/induction/blob/main/internal/modelmanager/installed_tui.go#L338>)
+## func [RunInstalledInteractive](<https://github.com/mwiater/induction/blob/main/internal/modelmanager/installed_tui.go#L346>)
 
 ```go
 func RunInstalledInteractive(ctx context.Context, in io.Reader, out io.Writer, client *HFCLIClient, options InteractiveOptions, action InstalledAction, initial string) error
@@ -7779,7 +9192,7 @@ func RunInstalledInteractive(ctx context.Context, in io.Reader, out io.Writer, c
 RunInstalledInteractive runs an installed\-model operation UI.
 
 <a name="RunInteractive"></a>
-## func [RunInteractive](<https://github.com/mwiater/induction/blob/main/internal/modelmanager/model.go#L602>)
+## func [RunInteractive](<https://github.com/mwiater/induction/blob/main/internal/modelmanager/model.go#L644>)
 
 ```go
 func RunInteractive(ctx context.Context, in io.Reader, out io.Writer, client HubClient, options InteractiveOptions, initialQuery string) error
@@ -7873,7 +9286,7 @@ type DownloadRequest struct {
 ```
 
 <a name="FileInstallState"></a>
-## type [FileInstallState](<https://github.com/mwiater/induction/blob/main/internal/modelmanager/installed.go#L149>)
+## type [FileInstallState](<https://github.com/mwiater/induction/blob/main/internal/modelmanager/installed.go#L175>)
 
 FileInstallState describes whether a requested model file is installed. FileInstallState is an exported type in this package's public data model.
 
@@ -7894,6 +9307,26 @@ const (
     // FileUntracked indicates that a file exists without a matching manifest.
     FileUntracked FileInstallState = "FILE EXISTS (untracked)"
 )
+```
+
+<a name="FileVerification"></a>
+## type [FileVerification](<https://github.com/mwiater/induction/blob/main/internal/modelmanager/management.go#L62-L73>)
+
+FileVerification contains the digest result for one artifact in a sharded installation.
+
+```go
+type FileVerification struct {
+    // ModelFile stores the repository-relative artifact path.
+    ModelFile string `json:"modelFile"`
+    // ExpectedSHA256 stores the digest recorded in the manifest.
+    ExpectedSHA256 string `json:"expectedSha256"`
+    // ActualSHA256 stores the digest computed from the artifact.
+    ActualSHA256 string `json:"actualSha256,omitempty"`
+    // SizeBytes stores the artifact size recorded in the manifest.
+    SizeBytes int64 `json:"sizeBytes"`
+    // Status stores the verification status for this artifact.
+    Status string `json:"status"`
+}
 ```
 
 <a name="FitClass"></a>
@@ -7954,7 +9387,7 @@ func EstimateFit(artifact, ram, vram int64, overhead float64) FitEstimate
 EstimateFit classifies whether an artifact is likely to fit after overhead.
 
 <a name="HFCLIClient"></a>
-## type [HFCLIClient](<https://github.com/mwiater/induction/blob/main/internal/modelmanager/huggingface.go#L66-L75>)
+## type [HFCLIClient](<https://github.com/mwiater/induction/blob/main/internal/modelmanager/huggingface.go#L69-L78>)
 
 HFCLIClient invokes the modern Hugging Face hf executable. HFCLIClient is an exported type in this package's public data model.
 
@@ -7972,7 +9405,7 @@ type HFCLIClient struct {
 ```
 
 <a name="NewHFCLIClient"></a>
-### func [NewHFCLIClient](<https://github.com/mwiater/induction/blob/main/internal/modelmanager/huggingface.go#L78>)
+### func [NewHFCLIClient](<https://github.com/mwiater/induction/blob/main/internal/modelmanager/huggingface.go#L81>)
 
 ```go
 func NewHFCLIClient(configuredToken ...string) (*HFCLIClient, error)
@@ -7980,8 +9413,17 @@ func NewHFCLIClient(configuredToken ...string) (*HFCLIClient, error)
 
 NewHFCLIClient locates hf and returns actionable installation guidance.
 
+<a name="HFCLIClient.EvaluationMetadata"></a>
+### func \(\*HFCLIClient\) [EvaluationMetadata](<https://github.com/mwiater/induction/blob/main/internal/modelmanager/huggingface.go#L299>)
+
+```go
+func (c *HFCLIClient) EvaluationMetadata(ctx context.Context, modelID string, revision ...string) (map[string]any, error)
+```
+
+EvaluationMetadata retrieves model\-card metadata and all structured .eval\_results YAML/YML files through the hf CLI. It is used when the model info expansion does not expose published evaluations.
+
 <a name="HFCLIClient.ListFiles"></a>
-### func \(\*HFCLIClient\) [ListFiles](<https://github.com/mwiater/induction/blob/main/internal/modelmanager/huggingface.go#L153>)
+### func \(\*HFCLIClient\) [ListFiles](<https://github.com/mwiater/induction/blob/main/internal/modelmanager/huggingface.go#L158>)
 
 ```go
 func (c *HFCLIClient) ListFiles(ctx context.Context, modelID string) (string, []ModelFile, error)
@@ -7989,8 +9431,17 @@ func (c *HFCLIClient) ListFiles(ctx context.Context, modelID string) (string, []
 
 ListFiles returns the immutable revision and downloadable files for modelID.
 
+<a name="HFCLIClient.ModelInfo"></a>
+### func \(\*HFCLIClient\) [ModelInfo](<https://github.com/mwiater/induction/blob/main/internal/modelmanager/huggingface.go#L203>)
+
+```go
+func (c *HFCLIClient) ModelInfo(ctx context.Context, modelID string, properties []string) (map[string]any, error)
+```
+
+ModelInfo returns model metadata from the Hub using the hf CLI.
+
 <a name="HFCLIClient.Search"></a>
-### func \(\*HFCLIClient\) [Search](<https://github.com/mwiater/induction/blob/main/internal/modelmanager/huggingface.go#L198>)
+### func \(\*HFCLIClient\) [Search](<https://github.com/mwiater/induction/blob/main/internal/modelmanager/huggingface.go#L408>)
 
 ```go
 func (c *HFCLIClient) Search(ctx context.Context, query string, limit int, provider string) ([]SearchResult, error)
@@ -7999,7 +9450,7 @@ func (c *HFCLIClient) Search(ctx context.Context, query string, limit int, provi
 Search returns repositories matching query, optionally scoped to provider.
 
 <a name="HubClient"></a>
-## type [HubClient](<https://github.com/mwiater/induction/blob/main/internal/modelmanager/huggingface.go#L44-L47>)
+## type [HubClient](<https://github.com/mwiater/induction/blob/main/internal/modelmanager/huggingface.go#L47-L50>)
 
 HubClient abstracts Hugging Face access for deterministic tests. HubClient is an exported type in this package's public data model.
 
@@ -8029,7 +9480,7 @@ type Installation struct {
 ```
 
 <a name="FindInstallation"></a>
-### func [FindInstallation](<https://github.com/mwiater/induction/blob/main/internal/modelmanager/management.go#L106>)
+### func [FindInstallation](<https://github.com/mwiater/induction/blob/main/internal/modelmanager/management.go#L132>)
 
 ```go
 func FindInstallation(index InstalledIndex, model string) (Installation, error)
@@ -8085,7 +9536,7 @@ func BuildInstalledIndex(modelsPath string) (InstalledIndex, error)
 BuildInstalledIndex scans modelsPath and returns only installations with safe paths and present artifacts.
 
 <a name="InstalledIndex.FileState"></a>
-### func \(InstalledIndex\) [FileState](<https://github.com/mwiater/induction/blob/main/internal/modelmanager/installed.go#L163>)
+### func \(InstalledIndex\) [FileState](<https://github.com/mwiater/induction/blob/main/internal/modelmanager/installed.go#L189>)
 
 ```go
 func (i InstalledIndex) FileState(modelsPath, repository, file, revision string) FileInstallState
@@ -8094,7 +9545,7 @@ func (i InstalledIndex) FileState(modelsPath, repository, file, revision string)
 FileState compares a requested file with the indexed installation state.
 
 <a name="InstalledIndex.RepositoryCount"></a>
-### func \(InstalledIndex\) [RepositoryCount](<https://github.com/mwiater/induction/blob/main/internal/modelmanager/installed.go#L137>)
+### func \(InstalledIndex\) [RepositoryCount](<https://github.com/mwiater/induction/blob/main/internal/modelmanager/installed.go#L163>)
 
 ```go
 func (i InstalledIndex) RepositoryCount(repository string) int
@@ -8123,7 +9574,7 @@ func NewInstalledModel(ctx context.Context, client *HFCLIClient, options Interac
 NewInstalledModel creates an installed\-model management UI.
 
 <a name="InstalledModel.Init"></a>
-### func \(InstalledModel\) [Init](<https://github.com/mwiater/induction/blob/main/internal/modelmanager/installed_tui.go#L107>)
+### func \(InstalledModel\) [Init](<https://github.com/mwiater/induction/blob/main/internal/modelmanager/installed_tui.go#L108>)
 
 ```go
 func (m InstalledModel) Init() tea.Cmd
@@ -8132,7 +9583,7 @@ func (m InstalledModel) Init() tea.Cmd
 Init implements tea.Model and performs no startup command.
 
 <a name="InstalledModel.Update"></a>
-### func \(InstalledModel\) [Update](<https://github.com/mwiater/induction/blob/main/internal/modelmanager/installed_tui.go#L159>)
+### func \(InstalledModel\) [Update](<https://github.com/mwiater/induction/blob/main/internal/modelmanager/installed_tui.go#L167>)
 
 ```go
 func (m InstalledModel) Update(msg tea.Msg) (tea.Model, tea.Cmd)
@@ -8141,7 +9592,7 @@ func (m InstalledModel) Update(msg tea.Msg) (tea.Model, tea.Cmd)
 Update implements tea.Model and advances the installed\-model workflow.
 
 <a name="InstalledModel.View"></a>
-### func \(InstalledModel\) [View](<https://github.com/mwiater/induction/blob/main/internal/modelmanager/installed_tui.go#L246>)
+### func \(InstalledModel\) [View](<https://github.com/mwiater/induction/blob/main/internal/modelmanager/installed_tui.go#L254>)
 
 ```go
 func (m InstalledModel) View() string
@@ -8213,7 +9664,7 @@ func Download(ctx context.Context, hfPath string, request DownloadRequest) (Mani
 Download retrieves, verifies, and records one model artifact.
 
 <a name="DownloadHTTP"></a>
-### func [DownloadHTTP](<https://github.com/mwiater/induction/blob/main/internal/modelmanager/http_download.go#L45>)
+### func [DownloadHTTP](<https://github.com/mwiater/induction/blob/main/internal/modelmanager/http_download.go#L49>)
 
 ```go
 func DownloadHTTP(ctx context.Context, client *http.Client, request DownloadRequest, progress ProgressFunc) (Manifest, error)
@@ -8231,7 +9682,7 @@ func DownloadMulti(ctx context.Context, hfPath, modelsPath, repository, revision
 DownloadMulti downloads and verifies a selected model file or complete shard set.
 
 <a name="DownloadMultiHTTP"></a>
-### func [DownloadMultiHTTP](<https://github.com/mwiater/induction/blob/main/internal/modelmanager/http_download.go#L93>)
+### func [DownloadMultiHTTP](<https://github.com/mwiater/induction/blob/main/internal/modelmanager/http_download.go#L144>)
 
 ```go
 func DownloadMultiHTTP(ctx context.Context, client *http.Client, modelsPath, repository, revision string, files []ModelFile, overwrite bool, progress ProgressFunc, configuredToken ...string) (Manifest, string, error)
@@ -8271,7 +9722,7 @@ type ManifestFile struct {
 ```
 
 <a name="Model"></a>
-## type [Model](<https://github.com/mwiater/induction/blob/main/internal/modelmanager/model.go#L131-L186>)
+## type [Model](<https://github.com/mwiater/induction/blob/main/internal/modelmanager/model.go#L131-L190>)
 
 Model is the Bubble Tea state for the interactive model\-manager workflow. Model is an exported type in this package's public data model.
 
@@ -8296,7 +9747,7 @@ type Model struct {
 ```
 
 <a name="NewInteractiveModel"></a>
-### func [NewInteractiveModel](<https://github.com/mwiater/induction/blob/main/internal/modelmanager/model.go#L189>)
+### func [NewInteractiveModel](<https://github.com/mwiater/induction/blob/main/internal/modelmanager/model.go#L193>)
 
 ```go
 func NewInteractiveModel(ctx context.Context, client HubClient, options InteractiveOptions, initialQuery string) Model
@@ -8305,7 +9756,7 @@ func NewInteractiveModel(ctx context.Context, client HubClient, options Interact
 NewInteractiveModel creates a model\-manager UI with an optional initial query.
 
 <a name="NewModel"></a>
-### func [NewModel](<https://github.com/mwiater/induction/blob/main/internal/modelmanager/model.go#L211>)
+### func [NewModel](<https://github.com/mwiater/induction/blob/main/internal/modelmanager/model.go#L215>)
 
 ```go
 func NewModel(ctx context.Context, client HubClient, limit int, providers []string, initialQuery string) Model
@@ -8314,7 +9765,7 @@ func NewModel(ctx context.Context, client HubClient, limit int, providers []stri
 NewModel creates the model\-manager UI with explicit search settings.
 
 <a name="Model.Init"></a>
-### func \(Model\) [Init](<https://github.com/mwiater/induction/blob/main/internal/modelmanager/model.go#L216>)
+### func \(Model\) [Init](<https://github.com/mwiater/induction/blob/main/internal/modelmanager/model.go#L220>)
 
 ```go
 func (m Model) Init() tea.Cmd
@@ -8323,7 +9774,7 @@ func (m Model) Init() tea.Cmd
 Init implements tea.Model and starts the initial repository search when configured.
 
 <a name="Model.Update"></a>
-### func \(Model\) [Update](<https://github.com/mwiater/induction/blob/main/internal/modelmanager/model.go#L291>)
+### func \(Model\) [Update](<https://github.com/mwiater/induction/blob/main/internal/modelmanager/model.go#L318>)
 
 ```go
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd)
@@ -8332,7 +9783,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd)
 Update implements tea.Model and advances the model\-manager workflow.
 
 <a name="Model.View"></a>
-### func \(Model\) [View](<https://github.com/mwiater/induction/blob/main/internal/modelmanager/model.go#L499>)
+### func \(Model\) [View](<https://github.com/mwiater/induction/blob/main/internal/modelmanager/model.go#L534>)
 
 ```go
 func (m Model) View() string
@@ -8341,7 +9792,7 @@ func (m Model) View() string
 View implements tea.Model and renders the current model\-manager screen.
 
 <a name="ModelFile"></a>
-## type [ModelFile](<https://github.com/mwiater/induction/blob/main/internal/modelmanager/huggingface.go#L51-L62>)
+## type [ModelFile](<https://github.com/mwiater/induction/blob/main/internal/modelmanager/huggingface.go#L54-L65>)
 
 ModelFile describes one exact repository artifact. ModelFile is an exported type in this package's public data model.
 
@@ -8388,7 +9839,7 @@ func ShardSet(selected ModelFile, files []ModelFile) (string, []ModelFile, error
 ShardSet returns the common stem and complete shard set for selected. A non\-sharded file is returned as a one\-file set.
 
 <a name="ProgressFunc"></a>
-## type [ProgressFunc](<https://github.com/mwiater/induction/blob/main/internal/modelmanager/http_download.go#L40>)
+## type [ProgressFunc](<https://github.com/mwiater/induction/blob/main/internal/modelmanager/http_download.go#L44>)
 
 ProgressFunc receives download progress updates. ProgressFunc is an exported type in this package's public data model.
 
@@ -8397,12 +9848,14 @@ type ProgressFunc func(ProgressUpdate)
 ```
 
 <a name="ProgressUpdate"></a>
-## type [ProgressUpdate](<https://github.com/mwiater/induction/blob/main/internal/modelmanager/http_download.go#L30-L36>)
+## type [ProgressUpdate](<https://github.com/mwiater/induction/blob/main/internal/modelmanager/http_download.go#L32-L40>)
 
 ProgressUpdate reports transfer progress for one artifact. ProgressUpdate is an exported type in this package's public data model.
 
 ```go
 type ProgressUpdate struct {
+    // File identifies the repository-relative artifact being transferred.
+    File string
     // Phase stores the value represented by this member.
     Phase TransferPhase
     // TotalBytes stores the value represented by this member.
@@ -8446,7 +9899,7 @@ const (
 ```
 
 <a name="SearchResult"></a>
-## type [SearchResult](<https://github.com/mwiater/induction/blob/main/internal/modelmanager/huggingface.go#L21-L40>)
+## type [SearchResult](<https://github.com/mwiater/induction/blob/main/internal/modelmanager/huggingface.go#L24-L43>)
 
 SearchResult is a stable project\-owned representation of a Hub repository. SearchResult is an exported type in this package's public data model.
 
@@ -8483,7 +9936,7 @@ func SearchRanked(ctx context.Context, client HubClient, query string, limit int
 SearchRanked performs bounded searches and stably promotes preferred authors.
 
 <a name="TransferPhase"></a>
-## type [TransferPhase](<https://github.com/mwiater/induction/blob/main/internal/modelmanager/http_download.go#L19>)
+## type [TransferPhase](<https://github.com/mwiater/induction/blob/main/internal/modelmanager/http_download.go#L21>)
 
 TransferPhase identifies the stage represented by a ProgressUpdate. TransferPhase is an exported type in this package's public data model.
 
@@ -8536,7 +9989,7 @@ func CheckUpdate(installed Installation, revision string, files []ModelFile) Upd
 CheckUpdate compares an installed artifact with the selected remote files.
 
 <a name="Verification"></a>
-## type [Verification](<https://github.com/mwiater/induction/blob/main/internal/modelmanager/management.go#L43-L56>)
+## type [Verification](<https://github.com/mwiater/induction/blob/main/internal/modelmanager/management.go#L43-L58>)
 
 Verification contains the result of checking an installed artifact digest. Verification is an exported type in this package's public data model.
 
@@ -8554,11 +10007,13 @@ type Verification struct {
     Status string `json:"status"`
     // SizeBytes stores the value represented by this member.
     SizeBytes int64 `json:"sizeBytes"`
+    // Files stores per-shard verification results for a sharded installation.
+    Files []FileVerification `json:"files,omitempty"`
 }
 ```
 
 <a name="Verify"></a>
-### func [Verify](<https://github.com/mwiater/induction/blob/main/internal/modelmanager/management.go#L59>)
+### func [Verify](<https://github.com/mwiater/induction/blob/main/internal/modelmanager/management.go#L76>)
 
 ```go
 func Verify(ctx context.Context, installation Installation) (Verification, error)
@@ -8825,519 +10280,6 @@ Planner is the only dependency needed by the generator CLI, making planning test
 ```go
 type Planner interface {
     Plan(context.Context, string, string) (*DecompositionPlan, error)
-}
-```
-
-# sia
-
-```go
-import "github.com/mwiater/induction/internal/sia"
-```
-
-Shuffle\-Invariance diagnostic harness. Beta / work in progress. Standard library only. Canonical invocation: go run ./internal/sia/eval.go \-\-url URL \-\-model MODEL
-
-## Index
-
-- [type CompactResult](<#CompactResult>)
-- [type CompactTiming](<#CompactTiming>)
-- [type Completion](<#Completion>)
-- [type EvaluationPlan](<#EvaluationPlan>)
-- [type Item](<#Item>)
-- [type Metrics](<#Metrics>)
-- [type ModelReport](<#ModelReport>)
-- [type PlanItem](<#PlanItem>)
-- [type ProbStep](<#ProbStep>)
-- [type RawArchive](<#RawArchive>)
-- [type RawRecord](<#RawRecord>)
-- [type Report](<#Report>)
-- [type RescoreInfo](<#RescoreInfo>)
-- [type Result](<#Result>)
-- [type Rotation](<#Rotation>)
-  - [func \(r Rotation\) LetterToOptionIndexForCorrect\(correct int\) int](<#Rotation.LetterToOptionIndexForCorrect>)
-- [type Settings](<#Settings>)
-- [type Token](<#Token>)
-
-
-<a name="CompactResult"></a>
-## type [CompactResult](<https://github.com/mwiater/induction/blob/main/internal/sia/eval.go#L255-L282>)
-
-CompactResult is an exported type in this package's public data model.
-
-```go
-type CompactResult struct {
-    // ItemID stores the value represented by this member.
-    ItemID string `json:"item_id"`
-    // Rotation stores the value represented by this member.
-    Rotation int `json:"rotation"`
-    // PermutationSet stores the value represented by this member.
-    PermutationSet string `json:"permutation_set"`
-    // Control stores the value represented by this member.
-    Control string `json:"control"`
-    // Repeat stores the value represented by this member.
-    Repeat int `json:"repeat"`
-    // LetterToOption stores the value represented by this member.
-    LetterToOption [4]int `json:"letter_to_option_index"`
-    // LetterMass stores the value represented by this member.
-    LetterMass [4]float64 `json:"letter_mass"`
-    // CapturedMass stores the value represented by this member.
-    CapturedMass float64 `json:"captured_top_n_mass"`
-    // Missing stores the value represented by this member.
-    Missing []string `json:"missing_letters,omitempty"`
-    // Timing stores the value represented by this member.
-    Timing CompactTiming `json:"timing"`
-    // Error stores the value represented by this member.
-    Error string `json:"error,omitempty"`
-    // ErrorCategory stores the value represented by this member.
-    ErrorCategory string `json:"error_category,omitempty"`
-    // FormatAdherent stores the value represented by this member.
-    FormatAdherent *bool `json:"answer_format_adherent,omitempty"`
-}
-```
-
-<a name="CompactTiming"></a>
-## type [CompactTiming](<https://github.com/mwiater/induction/blob/main/internal/sia/eval.go#L239-L252>)
-
-CompactTiming is an exported type in this package's public data model.
-
-```go
-type CompactTiming struct {
-    // CacheTokens stores the value represented by this member.
-    CacheTokens *int `json:"cache_tokens,omitempty"`
-    // PromptTokens stores the value represented by this member.
-    PromptTokens *int `json:"prompt_tokens,omitempty"`
-    // PromptMS stores the value represented by this member.
-    PromptMS *float64 `json:"prompt_ms,omitempty"`
-    // PredictedTokens stores the value represented by this member.
-    PredictedTokens *int `json:"predicted_tokens,omitempty"`
-    // PredictedMS stores the value represented by this member.
-    PredictedMS *float64 `json:"predicted_ms,omitempty"`
-    // HTTPMS stores the value represented by this member.
-    HTTPMS int64 `json:"http_ms"`
-}
-```
-
-<a name="Completion"></a>
-## type [Completion](<https://github.com/mwiater/induction/blob/main/internal/sia/eval.go#L133-L148>)
-
-Completion is an exported type in this package's public data model.
-
-```go
-type Completion struct {
-    // Content stores the value represented by this member.
-    Content string `json:"content"`
-    // Model stores the value represented by this member.
-    Model string `json:"model"`
-    // Probs stores the value represented by this member.
-    Probs []ProbStep `json:"probs"`
-    // CompletionProbabilities stores the value represented by this member.
-    CompletionProbabilities []ProbStep `json:"completion_probabilities"`
-    // Truncated stores the value represented by this member.
-    Truncated bool `json:"truncated"`
-    // Predicted stores the value represented by this member.
-    Predicted *int `json:"tokens_predicted,omitempty"`
-    // Timings stores the value represented by this member.
-    Timings json.RawMessage `json:"timings,omitempty"`
-}
-```
-
-<a name="EvaluationPlan"></a>
-## type [EvaluationPlan](<https://github.com/mwiater/induction/blob/main/internal/sia/eval.go#L173-L184>)
-
-EvaluationPlan is an exported type in this package's public data model.
-
-```go
-type EvaluationPlan struct {
-    // Items stores the value represented by this member.
-    Items []PlanItem `json:"items"`
-    // Controls stores the value represented by this member.
-    Controls []string `json:"controls"`
-    // Prefixes stores the value represented by this member.
-    Prefixes map[string]string `json:"prefixes"`
-    // QuestionsSHA256 stores the value represented by this member.
-    QuestionsSHA256 string `json:"questions_file_sha256"`
-    // PlanSHA256 stores the value represented by this member.
-    PlanSHA256 string `json:"plan_sha256"`
-}
-```
-
-<a name="Item"></a>
-## type [Item](<https://github.com/mwiater/induction/blob/main/internal/sia/eval.go#L87-L98>)
-
-Item is an exported type in this package's public data model.
-
-```go
-type Item struct {
-    // ID stores the value represented by this member.
-    ID  string `json:"id"`
-    // Question stores the value represented by this member.
-    Question string `json:"question"`
-    // Options stores the value represented by this member.
-    Options [4]string `json:"options"`
-    // Correct stores the value represented by this member.
-    Correct int `json:"correct"`
-    // Difficulty stores the value represented by this member.
-    Difficulty string `json:"difficulty"`
-}
-```
-
-<a name="Metrics"></a>
-## type [Metrics](<https://github.com/mwiater/induction/blob/main/internal/sia/eval.go#L285-L326>)
-
-Metrics is an exported type in this package's public data model.
-
-```go
-type Metrics struct {
-    // SIA stores the value represented by this member.
-    SIA float64 `json:"sia"`
-    // UnconditionalSIA stores the value represented by this member.
-    UnconditionalSIA float64 `json:"unconditional_correct_letter_probability"`
-    // ChanceCorrectedSIA stores the value represented by this member.
-    ChanceCorrectedSIA float64 `json:"chance_corrected_sia"`
-    // FormatAdherence stores the value represented by this member.
-    FormatAdherence float64 `json:"answer_format_adherence"`
-    // FormatAdherentCount stores the value represented by this member.
-    FormatAdherentCount int `json:"answer_format_adherent_count"`
-    // FormatAdherenceExpected stores the value represented by this member.
-    FormatAdherenceExpected int `json:"answer_format_adherence_expected"`
-    // StrictConsistency stores the value represented by this member.
-    StrictConsistency float64 `json:"strict_consistency"`
-    // FlipRate stores the value represented by this member.
-    FlipRate float64 `json:"flip_rate"`
-    // AlwaysCorrect stores the value represented by this member.
-    AlwaysCorrect float64 `json:"always_correct"`
-    // TopPickAccuracy stores the value represented by this member.
-    TopPickAccuracy float64 `json:"top_pick_accuracy"`
-    // MeanOrderSensitivityRange stores the value represented by this member.
-    MeanOrderSensitivityRange float64 `json:"mean_order_sensitivity_range"`
-    // SlotBias stores the value represented by this member.
-    SlotBias [4]float64 `json:"slot_bias"`
-    // ScoredItems stores the value represented by this member.
-    ScoredItems int `json:"scored_items"`
-    // ExpectedItems stores the value represented by this member.
-    ExpectedItems int `json:"expected_items"`
-    // MeanCandidateMass stores the value represented by this member.
-    MeanCandidateMass float64 `json:"mean_candidate_mass"`
-    // MeanObservedOffLetter stores the value represented by this member.
-    MeanObservedOffLetter float64 `json:"mean_observed_off_letter_mass"`
-    // MeanUnobservedTail stores the value represented by this member.
-    MeanUnobservedTail float64 `json:"mean_unobserved_tail_mass"`
-    // DistractorOrderSensitivity stores the value represented by this member.
-    DistractorOrderSensitivity float64 `json:"mean_distractor_order_sensitivity"`
-    // DistractorTopPickChangeRate stores the value represented by this member.
-    DistractorTopPickChangeRate float64 `json:"distractor_top_pick_change_rate"`
-    // DistractorPairs stores the value represented by this member.
-    DistractorPairs int `json:"distractor_pairs"`
-}
-```
-
-<a name="ModelReport"></a>
-## type [ModelReport](<https://github.com/mwiater/induction/blob/main/internal/sia/eval.go#L329-L356>)
-
-ModelReport is an exported type in this package's public data model.
-
-```go
-type ModelReport struct {
-    // Status stores the value represented by this member.
-    Status string `json:"status"`
-    // RequestedModel stores the value represented by this member.
-    RequestedModel string `json:"requested_model"`
-    // VerifiedModel stores the value represented by this member.
-    VerifiedModel string `json:"verified_model,omitempty"`
-    // ModelIdentityStatus stores the value represented by this member.
-    ModelIdentityStatus string `json:"model_identity_status"`
-    // StartedAt stores the value represented by this member.
-    StartedAt string `json:"started_at"`
-    // FinishedAt stores the value represented by this member.
-    FinishedAt string `json:"finished_at,omitempty"`
-    // Complete stores the value represented by this member.
-    Complete int `json:"complete"`
-    // Incomplete stores the value represented by this member.
-    Incomplete int `json:"incomplete"`
-    // Metrics stores the value represented by this member.
-    Metrics *Metrics `json:"metrics"`
-    // Results stores the value represented by this member.
-    Results []CompactResult `json:"results"`
-    // Warnings stores the value represented by this member.
-    Warnings []string `json:"warnings,omitempty"`
-    // Errors stores the value represented by this member.
-    Errors []string `json:"errors,omitempty"`
-    // OutputFingerprint stores the value represented by this member.
-    OutputFingerprint string `json:"output_fingerprint,omitempty"`
-}
-```
-
-<a name="PlanItem"></a>
-## type [PlanItem](<https://github.com/mwiater/induction/blob/main/internal/sia/eval.go#L165-L170>)
-
-PlanItem is an exported type in this package's public data model.
-
-```go
-type PlanItem struct {
-    // Item stores the value represented by this member.
-    Item Item `json:"item"`
-    // Rotations stores the value represented by this member.
-    Rotations []Rotation `json:"rotations"`
-}
-```
-
-<a name="ProbStep"></a>
-## type [ProbStep](<https://github.com/mwiater/induction/blob/main/internal/sia/eval.go#L127-L130>)
-
-ProbStep is an exported type in this package's public data model.
-
-```go
-type ProbStep struct {
-    // Top stores the value represented by this member.
-    Top []Token `json:"top_logprobs"`
-}
-```
-
-<a name="RawArchive"></a>
-## type [RawArchive](<https://github.com/mwiater/induction/blob/main/internal/sia/eval.go#L445-L456>)
-
-RawArchive is an exported type in this package's public data model.
-
-```go
-type RawArchive struct {
-    // ArchiveSchemaVersion stores the value represented by this member.
-    ArchiveSchemaVersion int `json:"archive_schema_version"`
-    // Capture stores the value represented by this member.
-    Capture string `json:"capture"`
-    // RunID stores the value represented by this member.
-    RunID string `json:"run_id"`
-    // PlanSHA256 stores the value represented by this member.
-    PlanSHA256 string `json:"plan_sha256"`
-    // Records stores the value represented by this member.
-    Records []RawRecord `json:"records"`
-}
-```
-
-<a name="RawRecord"></a>
-## type [RawRecord](<https://github.com/mwiater/induction/blob/main/internal/sia/eval.go#L417-L442>)
-
-RawRecord is an exported type in this package's public data model.
-
-```go
-type RawRecord struct {
-    // ModelKey stores the value represented by this member.
-    ModelKey string `json:"model_key"`
-    // ItemID stores the value represented by this member.
-    ItemID string `json:"item_id"`
-    // Rotation stores the value represented by this member.
-    Rotation int `json:"rotation"`
-    // PermutationSet stores the value represented by this member.
-    PermutationSet string `json:"permutation_set"`
-    // Control stores the value represented by this member.
-    Control string `json:"control"`
-    // Repeat stores the value represented by this member.
-    Repeat int `json:"repeat"`
-    // Timestamp stores the value represented by this member.
-    Timestamp string `json:"timestamp"`
-    // Request stores the value represented by this member.
-    Request json.RawMessage `json:"request"`
-    // Response stores the value represented by this member.
-    Response json.RawMessage `json:"response,omitempty"`
-    // HTTPStatus stores the value represented by this member.
-    HTTPStatus int `json:"http_status,omitempty"`
-    // HTTPMS stores the value represented by this member.
-    HTTPMS int64 `json:"http_ms"`
-    // Error stores the value represented by this member.
-    Error string `json:"error,omitempty"`
-}
-```
-
-<a name="Report"></a>
-## type [Report](<https://github.com/mwiater/induction/blob/main/internal/sia/eval.go#L377-L414>)
-
-Report is an exported type in this package's public data model.
-
-```go
-type Report struct {
-    // SchemaVersion stores the value represented by this member.
-    SchemaVersion int `json:"schema_version"`
-    // RunID stores the value represented by this member.
-    RunID string `json:"run_id"`
-    // Timestamp stores the value represented by this member.
-    Timestamp string `json:"timestamp"`
-    // Endpoint stores the value represented by this member.
-    Endpoint string `json:"endpoint"`
-    // QuestionsPath stores the value represented by this member.
-    QuestionsPath string `json:"questions_path"`
-    // QuestionsSHA256 stores the value represented by this member.
-    QuestionsSHA256 string `json:"questions_file_sha256"`
-    // PlanSHA256 stores the value represented by this member.
-    PlanSHA256 string `json:"plan_sha256"`
-    // Prefixes stores the value represented by this member.
-    Prefixes map[string]string `json:"prefixes"`
-    // Items stores the value represented by this member.
-    Items int `json:"items"`
-    // RotationsPerItem stores the value represented by this member.
-    RotationsPerItem int `json:"rotations_per_item"`
-    // PermutationSets stores the value represented by this member.
-    PermutationSets []string `json:"permutation_sets"`
-    // ModelOrder stores the value represented by this member.
-    ModelOrder []string `json:"model_order"`
-    // Settings stores the value represented by this member.
-    Settings Settings `json:"settings"`
-    // QuestionManifest stores the value represented by this member.
-    QuestionManifest []Item `json:"question_manifest"`
-    // Models stores the value represented by this member.
-    Models map[string]*ModelReport `json:"models"`
-    // DuplicateOutputGroups stores the value represented by this member.
-    DuplicateOutputGroups map[string][]string `json:"duplicate_output_groups,omitempty"`
-    // Notes stores the value represented by this member.
-    Notes []string `json:"notes"`
-    // Rescore stores the value represented by this member.
-    Rescore *RescoreInfo `json:"rescore,omitempty"`
-}
-```
-
-<a name="RescoreInfo"></a>
-## type [RescoreInfo](<https://github.com/mwiater/induction/blob/main/internal/sia/eval.go#L459-L470>)
-
-RescoreInfo is an exported type in this package's public data model.
-
-```go
-type RescoreInfo struct {
-    // SourceFile stores the value represented by this member.
-    SourceFile string `json:"source_file"`
-    // SourceSHA256 stores the value represented by this member.
-    SourceSHA256 string `json:"source_sha256"`
-    // OriginalRunID stores the value represented by this member.
-    OriginalRunID string `json:"original_run_id"`
-    // ScoringVersion stores the value represented by this member.
-    ScoringVersion string `json:"scoring_version"`
-    // Timestamp stores the value represented by this member.
-    Timestamp string `json:"timestamp"`
-}
-```
-
-<a name="Result"></a>
-## type [Result](<https://github.com/mwiater/induction/blob/main/internal/sia/eval.go#L187-L236>)
-
-Result is an exported type in this package's public data model.
-
-```go
-type Result struct {
-    // ItemID stores the value represented by this member.
-    ItemID string `json:"item_id"`
-    // Rotation stores the value represented by this member.
-    Rotation int `json:"rotation"`
-    // PermutationSet stores the value represented by this member.
-    PermutationSet string `json:"permutation_set"`
-    // Control stores the value represented by this member.
-    Control string `json:"control"`
-    // Repeat stores the value represented by this member.
-    Repeat int `json:"repeat"`
-    // CorrectLetter stores the value represented by this member.
-    CorrectLetter string `json:"correct_letter"`
-    // LetterToOption stores the value represented by this member.
-    LetterToOption [4]int `json:"letter_to_option_index"`
-    // Prompt stores the value represented by this member.
-    Prompt string `json:"prompt"`
-    // LetterMass stores the value represented by this member.
-    LetterMass [4]float64 `json:"letter_mass"`
-    // Normalized stores the value represented by this member.
-    Normalized [4]float64 `json:"normalized"`
-    // CandidateMass stores the value represented by this member.
-    CandidateMass float64 `json:"candidate_mass"`
-    // Missing stores the value represented by this member.
-    Missing []string `json:"missing_letters,omitempty"`
-    // CapturedMass stores the value represented by this member.
-    CapturedMass float64 `json:"captured_top_n_mass"`
-    // OffLetterObserved stores the value represented by this member.
-    OffLetterObserved float64 `json:"observed_off_letter_mass"`
-    // UnobservedMass stores the value represented by this member.
-    UnobservedMass float64 `json:"unobserved_mass"`
-    // CorrectProbability stores the value represented by this member.
-    CorrectProbability *float64 `json:"correct_probability,omitempty"`
-    // TopPickContent stores the value represented by this member.
-    TopPickContent string `json:"top_pick_content,omitempty"`
-    // TopPickOption stores the value represented by this member.
-    TopPickOption *int `json:"top_pick_option,omitempty"`
-    // Generated stores the value represented by this member.
-    Generated string `json:"generated"`
-    // TopTokens stores the value represented by this member.
-    TopTokens []Token `json:"top_tokens,omitempty"`
-    // Timings stores the value represented by this member.
-    Timings json.RawMessage `json:"timings,omitempty"`
-    // HTTPMS stores the value represented by this member.
-    HTTPMS int64 `json:"http_ms"`
-    // Error stores the value represented by this member.
-    Error string `json:"error,omitempty"`
-    // FormatAdherent stores the value represented by this member.
-    FormatAdherent *bool `json:"answer_format_adherent,omitempty"`
-}
-```
-
-<a name="Rotation"></a>
-## type [Rotation](<https://github.com/mwiater/induction/blob/main/internal/sia/eval.go#L151-L162>)
-
-Rotation is an exported type in this package's public data model.
-
-```go
-type Rotation struct {
-    // PermutationSet stores the value represented by this member.
-    PermutationSet string `json:"permutation_set"`
-    // Prompt stores the value represented by this member.
-    Prompt string `json:"prompt"`
-    // LetterToOption stores the value represented by this member.
-    LetterToOption [4]int `json:"letter_to_option_index"`
-    // CorrectOption stores the value represented by this member.
-    CorrectOption int `json:"correct_option"`
-    // PromptSHA256 stores the value represented by this member.
-    PromptSHA256 string `json:"prompt_sha256"`
-}
-```
-
-<a name="Rotation.LetterToOptionIndexForCorrect"></a>
-### func \(Rotation\) [LetterToOptionIndexForCorrect](<https://github.com/mwiater/induction/blob/main/internal/sia/eval.go#L988>)
-
-```go
-func (r Rotation) LetterToOptionIndexForCorrect(correct int) int
-```
-
-LetterToOptionIndexForCorrect is an exported operation provided by this package.
-
-<a name="Settings"></a>
-## type [Settings](<https://github.com/mwiater/induction/blob/main/internal/sia/eval.go#L359-L374>)
-
-Settings is an exported type in this package's public data model.
-
-```go
-type Settings struct {
-    // NProbs stores the value represented by this member.
-    NProbs int `json:"n_probs"`
-    // Seed stores the value represented by this member.
-    Seed int `json:"seed"`
-    // NPredict stores the value represented by this member.
-    NPredict int `json:"n_predict"`
-    // Temperature stores the value represented by this member.
-    Temperature float64 `json:"temperature"`
-    // PostSamplingProbs stores the value represented by this member.
-    PostSamplingProbs bool `json:"post_sampling_probs"`
-    // Control stores the value represented by this member.
-    Control string `json:"control"`
-    // Repeat stores the value represented by this member.
-    Repeat int `json:"repeat"`
-}
-```
-
-<a name="Token"></a>
-## type [Token](<https://github.com/mwiater/induction/blob/main/internal/sia/eval.go#L115-L124>)
-
-Token is an exported type in this package's public data model.
-
-```go
-type Token struct {
-    // ID stores the value represented by this member.
-    ID  int `json:"id"`
-    // Token stores the value represented by this member.
-    Token string `json:"token"`
-    // Bytes stores the value represented by this member.
-    Bytes []int `json:"bytes,omitempty"`
-    // Logprob stores the value represented by this member.
-    Logprob *float64 `json:"logprob,omitempty"`
 }
 ```
 
