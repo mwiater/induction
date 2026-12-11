@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+
+	"github.com/mwiater/induction/internal/evals"
 )
 
 // WriteDashboardMetrics atomically writes an indented dashboard artifact.
@@ -130,13 +132,20 @@ func GenerateDashboardMetrics(options DashboardGenerateOptions) (*DashboardMetri
 	if err != nil {
 		return nil, err
 	}
-	ignoredModels, err := loadDashboardIgnoredModels(ignoreFilePath)
-	if err != nil {
-		return nil, err
+	path := options.EvalsPath
+	if path == "" {
+		path = "data/evals/model_evals.json"
 	}
-	metrics.SIA, err = loadDashboardSIAMetricsWithIgnore(DefaultDashboardSIAMetricsPath, ignoredModels)
-	if err != nil {
-		return nil, err
+	metrics.PublishedEvalsPath = path
+	registry, readErr := evals.Load(path)
+	if readErr == nil {
+		metrics.PublishedEvals, err = evals.DashboardProjection(registry)
+		if err != nil {
+			return nil, fmt.Errorf("encode published evaluation projection: %w", err)
+		}
+		metrics.PublishedEvalsFound = true
+	} else if !errors.Is(readErr, os.ErrNotExist) {
+		return nil, fmt.Errorf("read published evaluation registry %s: %w (run induction models evals)", path, readErr)
 	}
 	if err := WriteDashboardMetrics(DefaultDashboardMetricsPath, metrics); err != nil {
 		return nil, err
@@ -145,75 +154,4 @@ func GenerateDashboardMetrics(options DashboardGenerateOptions) (*DashboardMetri
 		return nil, err
 	}
 	return metrics, nil
-}
-
-// loadDashboardSIAMetrics performs the internal operation described by its signature.
-// Additional context: Keep the compact report needed for dashboard inspection. The raw report's question manifest, prompt prefix, and per-rotation results can account for tens of megabytes but are not used by the dashboard.
-func loadDashboardSIAMetrics(path string) (json.RawMessage, error) {
-	return loadDashboardSIAMetricsWithIgnore(path, nil)
-}
-
-func loadDashboardSIAMetricsWithIgnore(path string, ignoredModels map[string]bool) (json.RawMessage, error) {
-	contents, err := os.ReadFile(path)
-	if errors.Is(err, os.ErrNotExist) {
-		return json.RawMessage("[]"), nil
-	}
-	if err != nil {
-		return nil, fmt.Errorf("read SIA metrics: %w", err)
-	}
-	var value map[string]any
-	if err := json.Unmarshal(contents, &value); err != nil {
-		return nil, fmt.Errorf("decode SIA metrics %s: %w", path, err)
-	}
-	if value == nil {
-		return nil, fmt.Errorf("decode SIA metrics %s: expected a JSON object", path)
-	}
-
-	compact := make(map[string]any)
-	for _, key := range []string{
-		"schema_version", "run_id", "timestamp", "items", "rotations_per_item",
-		"permutation_sets", "model_order", "settings", "notes",
-	} {
-		if field, ok := value[key]; ok {
-			compact[key] = field
-		}
-	}
-	if models, ok := value["models"].(map[string]any); ok {
-		compactModels := make(map[string]any, len(models))
-		for modelName, rawModel := range models {
-			if ignoredModels[modelName] {
-				continue
-			}
-			model, ok := rawModel.(map[string]any)
-			if !ok {
-				continue
-			}
-			compactModel := make(map[string]any)
-			for _, key := range []string{
-				"status", "requested_model", "verified_model", "model_identity_status",
-				"started_at", "finished_at", "complete", "incomplete", "output_fingerprint", "metrics",
-			} {
-				if field, ok := model[key]; ok {
-					compactModel[key] = field
-				}
-			}
-			compactModels[modelName] = compactModel
-		}
-		compact["models"] = compactModels
-	}
-	if modelOrder, ok := value["model_order"].([]any); ok {
-		filteredOrder := make([]any, 0, len(modelOrder))
-		for _, rawModel := range modelOrder {
-			modelName, ok := rawModel.(string)
-			if !ok || !ignoredModels[modelName] {
-				filteredOrder = append(filteredOrder, rawModel)
-			}
-		}
-		compact["model_order"] = filteredOrder
-	}
-	pruned, err := json.Marshal(compact)
-	if err != nil {
-		return nil, fmt.Errorf("prune SIA metrics %s: %w", path, err)
-	}
-	return json.RawMessage(pruned), nil
 }

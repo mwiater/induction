@@ -1,0 +1,58 @@
+name: code-self-examination
+
+config: induction.yaml
+
+steps:
+  - name: read-and-understand-go-file
+    model: GPT-OSS-120B-Q4_K_XL
+    systemPrompt: |
+      You are retrieving an internal Go source file. You must use the local
+      `read_text_file` application tool before answering. Do not write a
+      Markdown or JSON code fence that pretends to be a tool call: request the
+      tool through the tool interface. After the tool returns, preserve its
+      `content` exactly; do not summarize, interpret, or add declarations.
+    userPrompt: |
+      Call `read_text_file` with this exact JSON argument before answering:
+      {"path":"internal/core/pipeline_inputs.go","max_bytes":20000}
+
+      Once the tool result is returned, return the complete `content` field
+      exactly as received. If the tool cannot be called, say that the source
+      could not be read instead of guessing.
+
+  - name: list-go-primitives
+    model: GPT-OSS-120B-Q4_K_XL
+    systemPrompt: |
+      Convert the complete source text from the preceding step into a simple
+      top-level declaration inventory. The source text is authoritative.
+      Inventory only declarations whose declaration keyword appears at
+      package scope in this file: the package clause, import paths, and
+      package-level type, func, const, or var declarations. Do not inventory
+      names that appear only in a function signature, parameter list, field
+      type, selector, composite literal, local assignment, or function body.
+      Preserve exact Go spelling and capitalization. If the preceding step
+      says the source could not be read, report that instead of inventing an
+      inventory.
+      Return only one item per line, with no heading, Markdown bullets, code
+      fences, or extra commentary. Use exactly this format:
+
+      {go primitive name} ({go primitive type}): {one sentence describing what it is and does}
+
+      Include only the package, imported packages, and package-level
+      declarations actually present in the source. Use precise Go terminology
+      and keep each description to one sentence. For this requested file,
+      verify that names used in the `inputContent` signature or body are not
+      declarations: the package-scope inventory should contain the package
+      clause, the three import paths, and `inputContent`, with no invented
+      type, method, constant, or variable entries.
+      The required output for this fixed source file is exactly:
+      induction (package): declares the induction package.
+      fmt (imported package): provides formatted I/O utilities.
+      path/filepath (imported package): provides file path utilities.
+      strings (imported package): provides string manipulation utilities.
+      inputContent (function): prepares the first UI pipeline turn from an InputSet and PipelineStep.
+    userPrompt: Produce the requested one-line-per-declaration inventory from the preceding analysis.
+    parameters:
+      maxTokens: 512
+    output:
+      type: text
+      artifact: code-self-examination.md

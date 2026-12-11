@@ -24,6 +24,11 @@ func newDashboardCommand() *cobra.Command {
 			if metrics.Source.SnapshotsSkipped > 0 {
 				_, _ = fmt.Fprintf(cmd.OutOrStdout(), "Skipped snapshots: %d\n", metrics.Source.SnapshotsSkipped)
 			}
+			if metrics.PublishedEvalsFound {
+				_, _ = fmt.Fprintf(cmd.OutOrStdout(), "Published evaluations: found and embedded from %s\n", metrics.PublishedEvalsPath)
+			} else {
+				_, _ = fmt.Fprintf(cmd.OutOrStdout(), "Published evaluations: not found at %s\n", metrics.PublishedEvalsPath)
+			}
 			return nil
 		},
 	}

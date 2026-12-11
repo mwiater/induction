@@ -29,7 +29,8 @@ func (m consoleModel) runTurn(request ChatRequest) tea.Cmd {
 			}
 			return consoleTurnResult{content: lastInteractionContent(snapshot), snapshot: snapshot, model: request.Model, err: err}
 		}
-		if m.client != nil && m.client.opts != nil && m.client.opts.applicationToolHandler != nil {
+		structuredOutput := request.ResponseFormat != nil || request.JSONSchema != nil || strings.TrimSpace(request.Grammar) != ""
+		if m.client != nil && m.client.opts != nil && m.client.opts.applicationToolHandler != nil && !structuredOutput {
 			m.streamedToolCallNames = make(map[int]string)
 			response, snapshot, err := runApplicationToolLoopWithObserver(turnCtx, &request, m.client.opts.applicationToolHandler, m.client.opts.applicationToolChain, func(inferCtx context.Context, turn *ChatRequest) (*InferenceResponse, *ModelSnapshot, error) {
 				reasoningOpen := false

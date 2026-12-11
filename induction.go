@@ -64,6 +64,31 @@ type ChatSession = core.ChatSession
 // ChatSessionSummary is the public API alias for the corresponding core type.
 type ChatSessionSummary = core.ChatSessionSummary
 
+// SessionSummaryOptions selects persisted inference-data directories to scan.
+type SessionSummaryOptions = core.SessionSummaryOptions
+
+// SessionSummary is a deterministic inventory and operational summary.
+type SessionSummary = core.SessionSummary
+type SessionSummarySessions = core.SessionSummarySessions
+type SessionSummaryBatches = core.SessionSummaryBatches
+type SessionSummaryArtifacts = core.SessionSummaryArtifacts
+type SessionSummaryPipeline = core.SessionSummaryPipeline
+type SessionSummaryModel = core.SessionSummaryModel
+type SessionSummaryCatalogModel = core.SessionSummaryCatalogModel
+type SessionSummaryFailure = core.SessionSummaryFailure
+
+// ModelFitOptions controls historical model-fit generation.
+type ModelFitOptions = core.ModelFitOptions
+type ModelFitProgress = core.ModelFitProgress
+
+// ModelFit is the persisted historical model-fit index.
+type ModelFit = core.ModelFit
+type ModelFitSource = core.ModelFitSource
+type ModelFitStatistics = core.ModelFitStatistics
+type ModelFitShape = core.ModelFitShape
+type ModelFitCandidate = core.ModelFitCandidate
+type SessionSummaryReconciliation = core.SessionSummaryReconciliation
+
 // ChoiceLogprobs is the public API alias for the corresponding core type.
 type ChoiceLogprobs = core.ChoiceLogprobs
 
@@ -403,8 +428,6 @@ const (
 	DefaultDashboardIgnorePath = core.DefaultDashboardIgnorePath
 	// DefaultDashboardMetricsPath is the default generated metrics path.
 	DefaultDashboardMetricsPath = core.DefaultDashboardMetricsPath
-	// DefaultDashboardSIAMetricsPath is the default SIA metrics path.
-	DefaultDashboardSIAMetricsPath = core.DefaultDashboardSIAMetricsPath
 	// DefaultDashboardTemplatePath is the default dashboard template path.
 	DefaultDashboardTemplatePath = core.DefaultDashboardTemplatePath
 	// DefaultDashboardHTMLPath is the default generated dashboard path.
@@ -471,6 +494,16 @@ var (
 // BuildDashboardMetrics delegates to the corresponding core package operation.
 func BuildDashboardMetrics(sessionsDirectory string) (*DashboardMetrics, error) {
 	return core.BuildDashboardMetrics(sessionsDirectory)
+}
+
+// BuildSessionSummary scans persisted sessions, batches, and pipeline artifacts.
+func BuildSessionSummary(options SessionSummaryOptions) (*SessionSummary, error) {
+	return core.BuildSessionSummary(options)
+}
+
+// BuildModelFit scans persisted sessions and writes a historical model-fit index.
+func BuildModelFit(options ModelFitOptions) (*ModelFit, error) {
+	return core.BuildModelFit(options)
 }
 
 // Chat delegates to the corresponding core package operation.
@@ -633,6 +666,11 @@ func LoadModel(ctx context.Context, endpoint, model string, options ...ClientOpt
 // LoadPipeline delegates to the corresponding core package operation.
 func LoadPipeline(path string) (*Pipeline, error) { return core.LoadPipeline(path) }
 
+// LoadPipelineWithConfig loads a pipeline using the supplied global settings.
+func LoadPipelineWithConfig(path string, config *Config) (*Pipeline, error) {
+	return core.LoadPipelineWithConfig(path, config)
+}
+
 // NewClient delegates to the corresponding core package operation.
 func NewClient(ctx context.Context, endpoint string, options ...ClientOption) *Client {
 	return core.NewClient(ctx, endpoint, options...)
@@ -739,6 +777,12 @@ func WithConfigPath(path string) ClientOption { return core.WithConfigPath(path)
 
 // WithHTTPClient delegates to the corresponding core package operation.
 func WithHTTPClient(c *http.Client) ClientOption { return core.WithHTTPClient(c) }
+
+// WithKeepModelsLoaded delegates to the corresponding core package operation.
+func WithKeepModelsLoaded() ClientOption { return core.WithKeepModelsLoaded() }
+
+// WithMaxModels delegates to the corresponding core package operation.
+func WithMaxModels(maxModels int) ClientOption { return core.WithMaxModels(maxModels) }
 
 // WithInferenceCompleted delegates to the corresponding core package operation.
 func WithInferenceCompleted(callback func(*ModelSnapshot, string)) ClientOption {

@@ -12,6 +12,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/mwiater/induction/internal/configsource"
+	"github.com/mwiater/induction/internal/evals"
 	"gopkg.in/yaml.v3"
 )
 
@@ -95,6 +97,24 @@ type ResourceBudgetConfig struct {
 	Reasoning *ReasoningConfig `yaml:"reasoning,omitempty" json:"reasoning,omitempty"`
 }
 
+// PostgresSourceConfig configures read-only pipeline retrieval from PostgreSQL.
+type PostgresSourceConfig struct {
+	Enabled               bool     `yaml:"enabled"`
+	ConnectionString      string   `yaml:"connectionString"`
+	WriteConnectionString string   `yaml:"writeConnectionString"`
+	ConnectionStringEnv   string   `yaml:"connectionStringEnv"`
+	Schema                string   `yaml:"schema"`
+	Table                 string   `yaml:"table"`
+	ConnectionTimeout     Duration `yaml:"connectionTimeout"`
+	QueryTimeout          Duration `yaml:"queryTimeout"`
+	ResourceBaseDir       string   `yaml:"resourceBaseDir"`
+}
+
+// ConfigSources contains optional pipeline configuration sources.
+type ConfigSources struct {
+	Postgres *PostgresSourceConfig `yaml:"postgres,omitempty"`
+}
+
 // Config contains runtime settings loaded from induction.yaml.
 // Config is an exported type in this package's public data model.
 type Config struct {
@@ -106,6 +126,7 @@ type Config struct {
 	PollInterval Duration `yaml:"pollInterval"`
 	// LoadWaitInterval stores the value represented by this member.
 	LoadWaitInterval Duration `yaml:"loadWaitInterval"`
+	MaxModels        int      `yaml:"maxModels"`
 	// SidebarWidth stores the value represented by this member.
 	SidebarWidth int `yaml:"sidebarWidth"`
 	// MCPServers stores the value represented by this member.
@@ -116,6 +137,31 @@ type Config struct {
 	ModelManager ModelManagerConfig `yaml:"modelManager" mapstructure:"modelManager"`
 	// ResourceBudget stores the value represented by this member.
 	ResourceBudget *ResourceBudgetConfig `yaml:"resourceBudget,omitempty" json:"resourceBudget,omitempty"`
+	// EvalsToInclude names the canonical benchmark families retained by the
+	// published-evaluation synchronizer. An omitted list preserves the legacy
+	// behavior of retaining all discovered families.
+	EvalsToInclude []string `yaml:"evalsToInclude,omitempty" json:"evalsToInclude,omitempty"`
+	// ConfigSources stores optional pipeline configuration adapters.
+	ConfigSources *ConfigSources `yaml:"configSources,omitempty"`
+}
+
+// PostgresSource returns the configured PostgreSQL source settings.
+func (c *Config) PostgresSource() configsource.PostgresConfig {
+	settings := configsource.PostgresConfig{}
+	if c == nil || c.ConfigSources == nil || c.ConfigSources.Postgres == nil {
+		return settings
+	}
+	p := c.ConfigSources.Postgres
+	settings.Enabled = p.Enabled
+	settings.ConnectionString = p.ConnectionString
+	settings.WriteConnectionString = p.WriteConnectionString
+	settings.ConnectionStringEnv = p.ConnectionStringEnv
+	settings.Schema = p.Schema
+	settings.Table = p.Table
+	settings.ConnectionTimeout = time.Duration(p.ConnectionTimeout)
+	settings.QueryTimeout = time.Duration(p.QueryTimeout)
+	settings.ResourceBaseDir = p.ResourceBaseDir
+	return settings
 }
 
 var (
@@ -154,6 +200,10 @@ func LoadConfig(path ...string) (*Config, error) {
 		if loaded.SidebarWidth <= 0 {
 			loaded.SidebarWidth = defaultSidebarWidth
 		}
+		if loaded.MaxModels == 0 {
+			loaded.MaxModels = 1
+		}
+		loaded.normalizeSourceDefaults()
 		if err := loaded.validate(); err != nil {
 			configErr = fmt.Errorf("validate induction config %q: %w", configPath, err)
 			return
@@ -162,6 +212,28 @@ func LoadConfig(path ...string) (*Config, error) {
 	})
 
 	return config, configErr
+}
+
+func (c *Config) normalizeSourceDefaults() {
+	if c.ConfigSources == nil || c.ConfigSources.Postgres == nil || !c.ConfigSources.Postgres.Enabled {
+		return
+	}
+	p := c.ConfigSources.Postgres
+	if p.ConnectionStringEnv == "" {
+		p.ConnectionStringEnv = "INDUCTION_POSTGRES_DSN"
+	}
+	if p.Schema == "" {
+		p.Schema = "induction"
+	}
+	if p.Table == "" {
+		p.Table = "pipeline_configs"
+	}
+	if p.ConnectionTimeout == 0 {
+		p.ConnectionTimeout = Duration(5 * time.Second)
+	}
+	if p.QueryTimeout == 0 {
+		p.QueryTimeout = Duration(10 * time.Second)
+	}
 }
 
 // NewClientFromConfig loads induction.yaml and constructs a client using its
@@ -197,6 +269,7 @@ func newClientFromConfig(ctx context.Context, cfg *Config, options ...ClientOpti
 	configured := []ClientOption{
 		WithPollInterval(time.Duration(cfg.PollInterval)),
 		WithLoadWaitInterval(time.Duration(cfg.LoadWaitInterval)),
+		WithMaxModels(cfg.MaxModels),
 		WithLogger(configuredLogger(cfg.Log)),
 		withResourceBudget(cfg.ResourceBudget),
 	}
@@ -206,8 +279,14 @@ func newClientFromConfig(ctx context.Context, cfg *Config, options ...ClientOpti
 
 // validate performs the internal operation described by its signature.
 func (c *Config) validate() error {
+	if c.MaxModels == 0 {
+		c.MaxModels = 1
+	}
 	if c.Server == "" {
 		return fmt.Errorf("server is required")
+	}
+	if _, err := evals.ResolveBenchmarkFamilies(c.EvalsToInclude); err != nil {
+		return err
 	}
 	if c.Timeout <= 0 {
 		return fmt.Errorf("timeout must be greater than zero")
@@ -217,6 +296,9 @@ func (c *Config) validate() error {
 	}
 	if c.LoadWaitInterval <= 0 {
 		return fmt.Errorf("loadWaitInterval must be greater than zero")
+	}
+	if c.MaxModels < 1 || c.MaxModels > 64 {
+		return fmt.Errorf("maxModels must be between 1 and 64")
 	}
 	if c.ResourceBudget != nil && c.ResourceBudget.Reasoning != nil && c.ResourceBudget.Reasoning.Cutoff != nil {
 		if err := c.ResourceBudget.Reasoning.Cutoff.validate("resourceBudget.reasoning.cutoff"); err != nil {

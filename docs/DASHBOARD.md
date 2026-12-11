@@ -10,10 +10,9 @@ projection is generated.
 
 The default inputs are `.sessions/`, evaluation results under
 `data/evals/results/`, the optional local model catalog at
-`data/.local/v1_models.json`, and the optional SIA report at
-`data/dashboard/sia.json`. `.dashboardignore` can list exact model IDs to
+`data/.local/v1_models.json`. `.dashboardignore` can list exact model IDs to
 exclude. Ignored models are removed from ordinary telemetry, evaluation
-merges, SIA data, and Systemone model listings before the artifacts are
+merges, and Systemone model listings before the artifacts are
 written. The generator also records source counts, skipped snapshots, and
 evaluation inclusion counts in the JSON projection.
 
@@ -29,8 +28,6 @@ evaluation inclusion counts in the JSON projection.
 | Best Fit | Ranks models across workload-oriented operational signals. |
 | Systemone Models | Isolates catalog models that advertise decision-only output. |
 | Variables | Lists direct telemetry and inferred dashboard variables. |
-| Intelligence | Optional SIA model ranking using the same table layout and interaction style as Models. |
-| SIA Variables | Shows flattened key/value metrics from the optional SIA report. |
 
 Navigation changes the active view and resets the document scroll position to
 the top. The light/dark theme toggle is persisted locally. The dashboard is
@@ -112,28 +109,6 @@ TPS, TTFT, Duration, and Cache Reuse. Models within each group are ordered
 from strongest to weakest for that group’s score; a model can appear in more
 than one group.
 
-## Intelligence / SIA
-
-SIA (shuffle-invariance assessment) is optional beta functionality. The
-dashboard does not run SIA evaluations; run `induction run sia` separately
-when an SIA report is desired.
-
-If `data/dashboard/sia.json` exists, `dashboard generate` embeds its useful
-metrics as the top-level `sia` node in `session_metrics.json`. If it is absent,
-the generator writes `sia: []`. The Intelligence view remains available and
-shows an empty state when no report is present.
-
-Intelligence uses the same full-width ranking-table presentation as Models,
-but with SIA metrics: weighted score, reported SIA, accuracy, consistency,
-format adherence, and token generation speed. Columns are sortable, numeric
-cells use percentage bars, and model rows open the same inspector. The
-Intelligence sidebar has been removed.
-
-SIA metrics and visualizations may change without backward compatibility while
-the enhancement is being developed. Do not compare SIA scores with unrelated
-benchmarks or interpret them as general task accuracy.
-
-
 <img src="../.repo/01-dashboard-overview.png" width="200" alt="Dashboard: Overview" align="top"/>
 <img src="../.repo/02-dashboard-performance.png" width="200" alt="Dashboard: Performance" align="top"/>
 <img src="../.repo/03-dashboard-models.png" width="200" alt="Dashboard: Models" align="top"/>
@@ -141,4 +116,3 @@ benchmarks or interpret them as general task accuracy.
 <img src="../.repo/05-dashboard-modalities.png" width="200" alt="Dashboard: I/O Modalities" align="top"/>
 <img src="../.repo/06-dashboard-best-fit.png" width="200" alt="Dashboard: Best Fit" align="top"/>
 <img src="../.repo/07-dashboard-systemone.png" width="200" alt="Dashboard: Systemone Models" align="top"/>
-<img src="../.repo/08-dashboard-intelligence.png" width="200" alt="Dashboard: Intelligence" align="top"/>

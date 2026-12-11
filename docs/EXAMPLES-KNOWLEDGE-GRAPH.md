@@ -26,6 +26,9 @@ Domain profile, observation artifacts, entity and predicate candidates, canonica
 
 [Open pipelines/pipeline.emergent-knowledge-graph-01.yaml in the repository](../pipelines/pipeline.emergent-knowledge-graph-01.yaml)
 
+The pipeline example preserves the same document inputs, model settings,
+prompts, grammars, transforms, and final artifact contract.
+
 ### 5. YAML source
 
 ```yaml

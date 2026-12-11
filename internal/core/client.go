@@ -29,6 +29,11 @@ type ClientOptions struct {
 	pollInterval time.Duration
 	// loadWaitInterval controls retry timing when waiting for a model.
 	loadWaitInterval time.Duration
+	// unloadOthers controls whether the implicit inference load gate evicts
+	// other resident models. It remains enabled by default for max-models=1.
+	unloadOthers bool
+	// maxModels is the configured resident-model capacity.
+	maxModels int
 	// logger receives package diagnostic and informational log messages.
 	logger Logger
 	// liveMetricsOverlayEnabled displays slot-derived inference metrics.
@@ -112,6 +117,8 @@ func NewClient(ctx context.Context, endpoint string, options ...ClientOption) *C
 		httpClient:                &http.Client{Timeout: 10 * time.Minute},
 		pollInterval:              2 * time.Second,
 		loadWaitInterval:          1 * time.Second,
+		unloadOthers:              true,
+		maxModels:                 1,
 		logger:                    log.New(io.Discard, "", 0),
 		liveMetricsOverlayEnabled: true,
 	}
@@ -131,6 +138,22 @@ func NewClient(ctx context.Context, endpoint string, options ...ClientOption) *C
 	c.loadedModel.Store(&empty)
 
 	return c
+}
+
+// WithKeepModelsLoaded keeps other resident models loaded during the
+// inference load gate. Use this only with a backend configured for multiple
+// resident models.
+func WithKeepModelsLoaded() ClientOption {
+	return func(o *ClientOptions) { o.unloadOthers = false }
+}
+
+// WithMaxModels configures the number of resident models the client may keep.
+func WithMaxModels(maxModels int) ClientOption {
+	return func(o *ClientOptions) {
+		if maxModels > 0 {
+			o.maxModels = maxModels
+		}
+	}
 }
 
 // GenerateSnapshot executes an inference request and collects related telemetry.
@@ -253,7 +276,8 @@ func (c *Client) GenerateStreamingSnapshot(ctx context.Context, req *ChatRequest
 	initializeSnapshotMetadataForMCPWithNames(snapshot, req, c.opts.mcpTools, c.opts.mcpToolNames)
 	monitor := c.startInferenceMonitor(ctx, req.Model, true)
 	var watchdog *reasoningWatchdog
-	if c.opts.resourceBudget != nil && c.opts.resourceBudget.Reasoning != nil && c.opts.resourceBudget.Reasoning.Cutoff != nil && c.opts.resourceBudget.Reasoning.Cutoff.Enabled {
+	reasoningExplicitlyDisabled := req.ReasoningControl != nil && !*req.ReasoningControl
+	if c.opts.resourceBudget != nil && c.opts.resourceBudget.Reasoning != nil && c.opts.resourceBudget.Reasoning.Cutoff != nil && c.opts.resourceBudget.Reasoning.Cutoff.Enabled && !reasoningExplicitlyDisabled {
 		enabled := true
 		request := cloneChatRequest(req)
 		request.ReasoningControl = &enabled
@@ -635,7 +659,7 @@ func (c *Client) ensureModelLoaded(ctx context.Context, targetModel string) (tim
 		return 0, fmt.Errorf("inspect model state before inference: %w", statusErr)
 	}
 	if statusErr == nil {
-		result, switchErr := c.SwitchModel(ctx, targetModel)
+		result, switchErr := c.SwitchModel(ctx, targetModel, WithUnloadOthers(c.opts.unloadOthers))
 		if switchErr != nil {
 			return 0, fmt.Errorf("switch model before inference: %w", switchErr)
 		}

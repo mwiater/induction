@@ -12,8 +12,11 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"time"
+
+	"gopkg.in/yaml.v3"
 )
 
 // SearchResult is a stable project-owned representation of a Hub repository.
@@ -78,8 +81,10 @@ type HFCLIClient struct {
 func NewHFCLIClient(configuredToken ...string) (*HFCLIClient, error) {
 	path, err := exec.LookPath("hf")
 	if err != nil {
-
-		return nil, errors.New("Hugging Face CLI 'hf' was not found; install it with 'pip install -U huggingface_hub' and ensure hf is on PATH")
+		path, err = exec.LookPath("huggingface-cli")
+	}
+	if err != nil {
+		return nil, errors.New("Hugging Face CLI was not found; install it with 'pip install -U \"huggingface_hub[cli]\"' and ensure hf or huggingface-cli is on PATH")
 	}
 	token := ""
 	if len(configuredToken) > 0 {
@@ -194,6 +199,211 @@ func (c *HFCLIClient) ListFiles(ctx context.Context, modelID string) (string, []
 	return raw.SHA, files, nil
 }
 
+// ModelInfo returns model metadata from the Hub using the hf CLI.
+func (c *HFCLIClient) ModelInfo(ctx context.Context, modelID string, properties []string) (map[string]any, error) {
+	args := []string{"models", "info", modelID}
+	if len(properties) > 0 {
+		args = append(args, "--expand", strings.Join(properties, ","))
+	}
+	args = append(args, "--format", "json")
+	cmd := exec.CommandContext(ctx, c.Path, args...)
+	cmd.Env = c.commandEnv()
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	if err := cmd.Run(); err != nil {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		if unsupportedModelsCommand(stderr.String()) {
+			return c.downloadModelInfo(ctx, modelID, "")
+		}
+		return nil, fmt.Errorf("hf model info failed: %s", sanitizeDiagnostic(stderr.String()))
+	}
+	var raw map[string]any
+	decoder := json.NewDecoder(&stdout)
+	decoder.UseNumber()
+	if err := decoder.Decode(&raw); err != nil {
+		return nil, fmt.Errorf("decode hf model info JSON: %w", err)
+	}
+	if raw == nil {
+		return nil, errors.New("decode hf model info JSON: expected an object")
+	}
+	// The CLI serializes evalResults through the SDK's flat, snake_case model.
+	// Fetch the wire result as well to retain submission and verification data.
+	for _, property := range properties {
+		if property == "evalResults" {
+			wire, err := c.modelEvalResultsAPI(ctx, modelID)
+			if err != nil {
+				return nil, fmt.Errorf("fetch raw evaluation results for %s: %w", modelID, err)
+			}
+			for key, value := range wire {
+				raw[key] = value
+			}
+			break
+		}
+	}
+	return raw, nil
+}
+
+// modelEvalResultsAPI retrieves the Hub's submission-aware evaluation wire data.
+func (c *HFCLIClient) modelEvalResultsAPI(ctx context.Context, modelID string) (map[string]any, error) {
+	parts := strings.Split(modelID, "/")
+	if len(parts) != 2 || parts[0] == "" || parts[1] == "" {
+		return nil, fmt.Errorf("invalid model ID %q", modelID)
+	}
+	query := url.Values{}
+	for _, expansion := range []string{"evalResults", "sha", "baseModels"} {
+		query.Add("expand[]", expansion)
+	}
+	path := "/api/models/" + url.PathEscape(parts[0]) + "/" + url.PathEscape(parts[1]) + "?" + query.Encode()
+	var raw map[string]any
+	var err error
+	for attempt := 0; attempt < 3; attempt++ {
+		err = c.getHubJSON(ctx, path, &raw)
+		if err == nil {
+			break
+		}
+		if !strings.Contains(err.Error(), "429") && !strings.Contains(err.Error(), "500") && !strings.Contains(err.Error(), "502") && !strings.Contains(err.Error(), "503") && !strings.Contains(err.Error(), "504") {
+			return nil, err
+		}
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(time.Duration(attempt+1) * time.Second):
+		}
+	}
+	if err != nil {
+		return nil, err
+	}
+	id, ok := raw["id"].(string)
+	if raw == nil || !ok || !strings.EqualFold(id, modelID) {
+		return nil, fmt.Errorf("Hub API returned an unexpected repository identity for %s", modelID)
+	}
+	if _, ok := raw["evalResults"]; !ok {
+		raw["_eval_results_state"] = "omitted"
+		return raw, nil
+	}
+	if raw["evalResults"] == nil {
+		raw["_eval_results_state"] = "null"
+		return raw, nil
+	}
+	if _, ok := raw["evalResults"].([]any); !ok {
+		return nil, fmt.Errorf("Hub API returned unsupported evalResults type for %s", modelID)
+	}
+	return raw, nil
+}
+
+// EvaluationMetadata retrieves model-card metadata and all structured
+// .eval_results YAML/YML files through the hf CLI. It is used when the model
+// info expansion does not expose published evaluations.
+func (c *HFCLIClient) EvaluationMetadata(ctx context.Context, modelID string, revision ...string) (map[string]any, error) {
+	rev := ""
+	if len(revision) > 0 {
+		rev = strings.TrimSpace(revision[0])
+	}
+	return c.downloadModelInfo(ctx, modelID, rev)
+}
+
+func (c *HFCLIClient) downloadModelInfo(ctx context.Context, modelID, revision string) (map[string]any, error) {
+	directory, err := os.MkdirTemp("", "induction-hf-evals-")
+	if err != nil {
+		return nil, fmt.Errorf("create HF metadata temp directory: %w", err)
+	}
+	defer os.RemoveAll(directory)
+	args := []string{"download", modelID, "--include", ".eval_results/*", "README.md"}
+	if revision != "" {
+		args = append(args, "--revision", revision)
+	}
+	args = append(args, "--local-dir", directory, "--quiet")
+	cmd := exec.CommandContext(ctx, c.Path, args...)
+	cmd.Env = c.commandEnv()
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	if err := cmd.Run(); err != nil {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		return nil, fmt.Errorf("hf download of structured evaluation metadata failed: %s", sanitizeDiagnostic(stderr.String()))
+	}
+	cardData, err := readModelCardData(filepath.Join(directory, "README.md"))
+	if err != nil {
+		return nil, err
+	}
+	results := []any{}
+	evalDirectory := filepath.Join(directory, ".eval_results")
+	err = filepath.WalkDir(evalDirectory, func(path string, entry os.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			if errors.Is(walkErr, os.ErrNotExist) && path == evalDirectory {
+				return nil
+			}
+			return walkErr
+		}
+		if entry.IsDir() || (filepath.Ext(path) != ".yaml" && filepath.Ext(path) != ".yml") {
+			return nil
+		}
+		file, err := os.Open(path)
+		if err != nil {
+			return err
+		}
+		defer file.Close()
+		decoder := yaml.NewDecoder(file)
+		for {
+			var document any
+			err := decoder.Decode(&document)
+			if errors.Is(err, io.EOF) {
+				break
+			}
+			if err != nil {
+				return fmt.Errorf("decode structured eval file %q: %w", filepath.Base(path), err)
+			}
+			switch value := document.(type) {
+			case []any:
+				results = append(results, value...)
+			case map[string]any:
+				results = append(results, value)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("read structured evaluation metadata: %w", err)
+	}
+	return map[string]any{"card_data": cardData, "eval_results": results}, nil
+}
+
+func readModelCardData(path string) (map[string]any, error) {
+	contents, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return map[string]any{}, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read model card metadata: %w", err)
+	}
+	lines := strings.Split(string(contents), "\n")
+	if len(lines) < 3 || strings.TrimSpace(strings.TrimSuffix(lines[0], "\r")) != "---" {
+		return map[string]any{}, nil
+	}
+	end := -1
+	for i := 1; i < len(lines); i++ {
+		line := strings.TrimSpace(strings.TrimSuffix(lines[i], "\r"))
+		if line == "---" || line == "..." {
+			end = i
+			break
+		}
+	}
+	if end < 0 {
+		return nil, errors.New("model card metadata has an unterminated YAML front matter block")
+	}
+	var cardData map[string]any
+	if err := yaml.Unmarshal([]byte(strings.Join(lines[1:end], "\n")), &cardData); err != nil {
+		return nil, fmt.Errorf("decode model card YAML metadata: %w", err)
+	}
+	if cardData == nil {
+		return map[string]any{}, nil
+	}
+	return cardData, nil
+}
+
 // Search returns repositories matching query, optionally scoped to provider.
 func (c *HFCLIClient) Search(ctx context.Context, query string, limit int, provider string) ([]SearchResult, error) {
 	args := []string{"models", "ls", "--search", query, "--limit", fmt.Sprint(limit), "--format", "json"}
@@ -201,7 +411,7 @@ func (c *HFCLIClient) Search(ctx context.Context, query string, limit int, provi
 		args = append(args, "--author", provider)
 	}
 	cmd := exec.CommandContext(ctx, c.Path, args...)
-	cmd.Env = os.Environ()
+	cmd.Env = c.commandEnv()
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	if err := cmd.Run(); err != nil {
@@ -307,9 +517,13 @@ func (c *HFCLIClient) getHubJSON(ctx context.Context, path string, target any) e
 
 		return fmt.Errorf("Hub API returned %s", response.Status)
 	}
-	decoder := json.NewDecoder(io.LimitReader(response.Body, 32<<20))
+	const maxHubJSON = 32 << 20
+	decoder := json.NewDecoder(io.LimitReader(response.Body, maxHubJSON+1))
 	if err = decoder.Decode(target); err != nil {
 		return fmt.Errorf("decode Hub API JSON: %w", err)
+	}
+	if decoder.InputOffset() > maxHubJSON {
+		return fmt.Errorf("Hub API JSON exceeds %d bytes", maxHubJSON)
 	}
 	return nil
 }

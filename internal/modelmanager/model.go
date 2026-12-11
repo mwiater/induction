@@ -161,6 +161,8 @@ type Model struct {
 	revision string
 	// allFiles stores the value represented by this member.
 	allFiles []ModelFile
+	// installed stores the local installations used to avoid redundant downloads.
+	installed InstalledIndex
 	// selectedFile stores the value represented by this member.
 	selectedFile ModelFile
 	// destination stores the value represented by this member.
@@ -183,6 +185,8 @@ type Model struct {
 	progressRate float64
 	// progressPhase stores the value represented by this member.
 	progressPhase TransferPhase
+	// completeMessage is shown when the selected artifact is already installed.
+	completeMessage string
 }
 
 // NewInteractiveModel creates a model-manager UI with an optional initial query.
@@ -251,6 +255,7 @@ func (m *Model) filesCmd(repository string) tea.Cmd {
 // startProgressDownload performs the internal operation described by its signature.
 func (m *Model) startProgressDownload(shards []ModelFile) tea.Cmd {
 	ctx := m.operationContext()
+	shards = prioritizeShard(m.selectedFile, shards)
 	events := make(chan tea.Msg, 32)
 	m.transfer = events
 	request := DownloadRequest{Repository: m.selectedRepository.ID, File: m.selectedFile.Path, Revision: m.revision, ModelsPath: m.options.ModelsPath, Size: m.selectedFile.Size, ETag: m.selectedFile.ETag, LFSOID: m.selectedFile.LFSOID, Overwrite: m.overwrite, Token: m.options.HuggingFaceToken}
@@ -274,6 +279,28 @@ func (m *Model) startProgressDownload(shards []ModelFile) tea.Cmd {
 		close(events)
 	}()
 	return waitTransfer(events)
+}
+
+func prioritizeShard(selected ModelFile, shards []ModelFile) []ModelFile {
+	if len(shards) < 2 || selected.Path == "" || shards[0].Path == selected.Path {
+		return shards
+	}
+	ordered := make([]ModelFile, 0, len(shards))
+	for _, shard := range shards {
+		if shard.Path == selected.Path {
+			ordered = append(ordered, shard)
+			break
+		}
+	}
+	if len(ordered) == 0 {
+		return shards
+	}
+	for _, shard := range shards {
+		if shard.Path != selected.Path {
+			ordered = append(ordered, shard)
+		}
+	}
+	return ordered
 }
 
 // waitTransfer performs the internal operation described by its signature.
@@ -324,6 +351,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		m.revision, m.allFiles = msg.revision, msg.files
+		m.installed, _ = BuildInstalledIndex(m.options.ModelsPath)
 		items := make([]list.Item, len(msg.files))
 		for i := range msg.files {
 			items[i] = fileItem{msg.files[i]}
@@ -362,6 +390,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		m.manifest, m.manifestPath = msg.manifest, msg.manifestPath
+		m.completeMessage = ""
 		m.Screen = ScreenComplete
 		return m, nil
 	case tea.KeyMsg:
@@ -420,6 +449,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			if key == "enter" && len(m.Files.Items()) > 0 {
 				m.selectedFile = m.Files.SelectedItem().(fileItem).ModelFile
+				m.completeMessage = ""
 				destination, err := ResolveDestination(m.options.ModelsPath, m.selectedRepository.ID, m.selectedFile.Path)
 				if err != nil {
 					m.err = err
@@ -427,6 +457,11 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					return m, nil
 				}
 				m.destination = destination
+				if m.installed.FileState(m.options.ModelsPath, m.selectedRepository.ID, m.selectedFile.Path, m.revision) == FileInstalled {
+					m.completeMessage = fmt.Sprintf("Already installed.\n\nRepository: %s\nFile: %s\nRevision: %s", m.selectedRepository.ID, m.selectedFile.Path, m.revision)
+					m.Screen = ScreenComplete
+					return m, nil
+				}
 				m.overwrite = fileExists(destination.Artifact) || fileExists(destination.Manifest)
 				if _, shards, shardErr := ShardSet(m.selectedFile, m.allFiles); shardErr == nil && len(shards) > 1 {
 					for _, shard := range shards {
@@ -520,6 +555,10 @@ func (m Model) View() string {
 		url, _ := DownloadURL(m.selectedRepository.ID, m.revision, m.selectedFile.Path)
 		return fmt.Sprintf("%s exact artifact?\n\nRepository: %s\nRevision: %s\nFile: %s\nSize: %s\nURL: %s\nDestination: %s\nManifest: %s\n%s\ny confirm • n cancel\n", action, m.selectedRepository.ID, m.revision, m.selectedFile.Path, formatBytes(m.selectedFile.Size), url, m.destination.Artifact, m.destination.Manifest, warning)
 	case ScreenDownloading:
+		file := m.transferProgress.File
+		if file == "" {
+			file = m.selectedFile.Path
+		}
 		phase := string(m.transferProgress.Phase)
 		if phase == "" {
 			phase = "preparing"
@@ -529,10 +568,13 @@ func (m Model) View() string {
 			if percent > 1 {
 				percent = 1
 			}
-			return fmt.Sprintf("%s %s\n\n%s\n%s / %s  %.1f%%\nRate: %s/s  ETA: %s\n\nctrl+c cancel\n", strings.ToUpper(phase[:1])+phase[1:], m.selectedFile.Path, m.Progress.ViewAs(percent), formatBytes(m.transferProgress.CompletedBytes), formatBytes(m.transferProgress.TotalBytes), percent*100, formatRate(m.progressRate), formatETA(m.transferProgress.TotalBytes-m.transferProgress.CompletedBytes, m.progressRate))
+			return fmt.Sprintf("%s %s\n\n%s\n%s / %s  %.1f%%\nRate: %s/s  ETA: %s\n\nctrl+c cancel\n", strings.ToUpper(phase[:1])+phase[1:], file, m.Progress.ViewAs(percent), formatBytes(m.transferProgress.CompletedBytes), formatBytes(m.transferProgress.TotalBytes), percent*100, formatRate(m.progressRate), formatETA(m.transferProgress.TotalBytes-m.transferProgress.CompletedBytes, m.progressRate))
 		}
-		return fmt.Sprintf("%s %s %s…\n\nTransferred: %s\nctrl+c cancel\n", m.Spinner.View(), strings.ToUpper(phase[:1])+phase[1:], m.selectedFile.Path, formatBytes(m.transferProgress.CompletedBytes))
+		return fmt.Sprintf("%s %s %s…\n\nTransferred: %s\nctrl+c cancel\n", m.Spinner.View(), strings.ToUpper(phase[:1])+phase[1:], file, formatBytes(m.transferProgress.CompletedBytes))
 	case ScreenComplete:
+		if m.completeMessage != "" {
+			return m.completeMessage + "\n\nenter/q quit • esc files\n"
+		}
 		return fmt.Sprintf("Installed and verified.\n\nArtifact: %s\nManifest: %s\nSHA-256: %s\n\nenter/q quit • esc files\n", m.destination.Artifact, m.manifestPath, m.manifest.SHA256)
 	case ScreenError:
 		return fmt.Sprintf("Operation failed: %v\n\nesc back • q quit\n", m.err)

@@ -90,6 +90,9 @@ func RunPipelineHeadless(ctx context.Context, pipeline *Pipeline, out io.Writer,
 		if step.JSONSchema != nil {
 			request.JSONSchema = step.JSONSchema
 		}
+		if request.ResponseFormat != nil || request.JSONSchema != nil || strings.TrimSpace(request.Grammar) != "" {
+			disablePipelineToolsForStructuredOutput(&request)
+		}
 		if step.Parameters != nil {
 			request.Temperature = step.Parameters.Temperature
 			request.TopP = step.Parameters.TopP

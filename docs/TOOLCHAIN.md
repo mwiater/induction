@@ -26,11 +26,11 @@ golangci-lint version
 Example output:
 
 ```text
-/home/matt/go
+$HOME/go
 
-/home/matt/go/bin/golangci-lint
-/home/matt/go/bin/deadcode
-/home/matt/go/bin/gorename
+$HOME/go/bin/golangci-lint
+$HOME/go/bin/deadcode
+$HOME/go/bin/gorename
 golangci-lint has version v1.64.8 built with go1.26.5
 ```
 
@@ -63,7 +63,6 @@ A clean run produces no diagnostic output and exits with status 0. Findings
 include the source location, rule, and message, for example:
 
 ```text
-internal/appliance/appliance_test.go:87:16: Error return value of `os.Chdir` is not checked (errcheck)
 internal/core/api.go:174:14: http.NoBody should be preferred to the nil request body (gocritic)
 ```
 

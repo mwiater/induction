@@ -116,7 +116,7 @@ func buildDashboardMetrics(sources []dashboardSessionSource, source DashboardSou
 		orderedGenerationConfigs = append(orderedGenerationConfigs, config)
 	}
 	sort.Slice(orderedGenerationConfigs, func(i, j int) bool { return orderedGenerationConfigs[i].ID < orderedGenerationConfigs[j].ID })
-	return &DashboardMetrics{SchemaVersion: DashboardSchemaVersion, Source: source, RuntimeConfigs: orderedConfigs, GenerationConfigs: orderedGenerationConfigs, LoadEvents: loadEvents, Models: models, ContextPressure: contextPressure, LatencyPressure: latencyPressure, CachePressure: cachePressure, ReasoningPressure: reasoningPressure, WorkloadPressure: workloadPressure, Reliability: reliability, SIA: json.RawMessage("[]")}, nil
+	return &DashboardMetrics{SchemaVersion: DashboardSchemaVersion, Source: source, RuntimeConfigs: orderedConfigs, GenerationConfigs: orderedGenerationConfigs, LoadEvents: loadEvents, Models: models, ContextPressure: contextPressure, LatencyPressure: latencyPressure, CachePressure: cachePressure, ReasoningPressure: reasoningPressure, WorkloadPressure: workloadPressure, Reliability: reliability}, nil
 }
 
 func buildDashboardContextPressure(models []DashboardModelData) map[string]DashboardContextPressure {
@@ -214,18 +214,6 @@ func normalizeDashboardInputType(inputType string) string {
 		return "vision"
 	}
 	return strings.ToLower(strings.TrimSpace(inputType))
-}
-
-// cloneToolArguments performs the internal operation described by its signature.
-func cloneToolArguments(value map[string][]string) map[string][]string {
-	if len(value) == 0 {
-		return nil
-	}
-	result := make(map[string][]string, len(value))
-	for name, arguments := range value {
-		result[name] = append([]string(nil), arguments...)
-	}
-	return result
 }
 
 // dashboardTokensIfPopulated performs the internal operation described by its signature.

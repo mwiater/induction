@@ -86,9 +86,10 @@ type InstalledModel struct {
 
 // NewInstalledModel creates an installed-model management UI.
 func NewInstalledModel(ctx context.Context, client *HFCLIClient, options InteractiveOptions, action InstalledAction, index InstalledIndex, initial string) InstalledModel {
-	items := make([]list.Item, len(index.Installations))
+	installations := index.Installations
+	items := make([]list.Item, len(installations))
 	selected := 0
-	for i, item := range index.Installations {
+	for i, item := range installations {
 		items[i] = installedItem{item}
 		if initial != "" && InstallationMatches(item, initial) {
 			selected = i
@@ -117,6 +118,13 @@ func (m *InstalledModel) operationCmd() tea.Cmd {
 			verification, err := Verify(ctx, selected)
 			if err != nil {
 				return installedOperationMsg{err: err}
+			}
+			if len(verification.Files) > 0 {
+				lines := []string{fmt.Sprintf("%s (%d shards)", verification.Status, len(verification.Files))}
+				for _, file := range verification.Files {
+					lines = append(lines, fmt.Sprintf("%s\n  Expected: %s\n  Actual: %s", file.ModelFile, file.ExpectedSHA256, file.ActualSHA256))
+				}
+				return installedOperationMsg{text: strings.Join(lines, "\n")}
 			}
 			return installedOperationMsg{text: fmt.Sprintf("%s\nExpected: %s\nActual: %s", verification.Status, verification.ExpectedSHA256, verification.ActualSHA256)}
 		case ActionRemove:

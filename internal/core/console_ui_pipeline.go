@@ -107,6 +107,9 @@ func (m *consoleModel) submitPipelineStep(index int) tea.Cmd {
 	if step.JSONSchema != nil {
 		m.request.JSONSchema = step.JSONSchema
 	}
+	if m.request.ResponseFormat != nil || m.request.JSONSchema != nil || strings.TrimSpace(m.request.Grammar) != "" {
+		disablePipelineToolsForStructuredOutput(&m.request)
+	}
 	if step.Parameters != nil {
 		m.request.Temperature = step.Parameters.Temperature
 		m.request.TopP = step.Parameters.TopP

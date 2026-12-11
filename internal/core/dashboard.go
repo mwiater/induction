@@ -21,8 +21,6 @@ const (
 	DefaultDashboardIgnorePath = ".dashboardignore"
 	// DefaultDashboardMetricsPath identifies a fixed value used internally by this package.
 	DefaultDashboardMetricsPath = "data/dashboard/session_metrics.json"
-	// DefaultDashboardSIAMetricsPath identifies a fixed value used internally by this package.
-	DefaultDashboardSIAMetricsPath = "data/dashboard/sia.json"
 	// DefaultDashboardTemplatePath identifies a fixed value used internally by this package.
 	DefaultDashboardTemplatePath = "internal/templates/dashboard.template.html"
 	// DefaultDashboardHTMLPath identifies a fixed value used internally by this package.
@@ -37,6 +35,11 @@ type DashboardGenerateOptions struct {
 	EvalResultsDirectory string
 	// IgnoreFilePath stores the value represented by this member.
 	IgnoreFilePath string
+	// IncludeEvals is retained for source compatibility; published evaluations
+	// are now embedded automatically whenever the registry exists.
+	IncludeEvals bool
+	// EvalsPath overrides the default published-evaluation registry path.
+	EvalsPath string
 }
 
 // DashboardMetrics is an exported type in this package's public data model.
@@ -73,8 +76,12 @@ type DashboardMetrics struct {
 	Failures []DashboardFailure `json:"failures,omitempty"`
 	// FailureSummary aggregates failures by model and pipeline task.
 	FailureSummary []DashboardFailureSummary `json:"failure_summary,omitempty"`
-	// SIA stores the value represented by this member.
-	SIA json.RawMessage `json:"sia"`
+	// PublishedEvals is omitted unless dashboard generation explicitly opts in.
+	PublishedEvals json.RawMessage `json:"published_evals,omitempty"`
+	// PublishedEvalsFound is a generation status for CLI reporting only.
+	PublishedEvalsFound bool `json:"-"`
+	// PublishedEvalsPath is the registry path used for CLI reporting only.
+	PublishedEvalsPath string `json:"-"`
 }
 
 // DashboardContextPressure describes the two throughput/context pair series for one model.

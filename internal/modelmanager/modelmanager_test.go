@@ -66,6 +66,17 @@ func TestFilterAndShardSet(t *testing.T) {
 	}
 }
 
+func TestPrioritizeShard(t *testing.T) {
+	shards := []ModelFile{{Path: "model-00001-of-00002.gguf"}, {Path: "model-00002-of-00002.gguf"}}
+	got := prioritizeShard(shards[1], shards)
+	if len(got) != 2 || got[0].Path != shards[1].Path || got[1].Path != shards[0].Path {
+		t.Fatalf("unexpected shard order: %+v", got)
+	}
+	if shards[0].Path != "model-00001-of-00002.gguf" {
+		t.Fatal("prioritizeShard mutated its input")
+	}
+}
+
 func TestManifestIndexVerifyRemove(t *testing.T) {
 	base := t.TempDir()
 	destination, err := ResolveDestination(base, "org/repo", "model.gguf")
@@ -99,6 +110,68 @@ func TestManifestIndexVerifyRemove(t *testing.T) {
 	}
 	if _, err = os.Stat(destination.Artifact); !os.IsNotExist(err) {
 		t.Fatalf("artifact still exists: %v", err)
+	}
+}
+
+func TestFindInstallationMatchesNestedShardedModel(t *testing.T) {
+	base := t.TempDir()
+	repository := "org/repo"
+	files := []ManifestFile{
+		{ModelFile: "nested/model-00001-of-00002.gguf", SizeBytes: 6, SHA256: ""},
+		{ModelFile: "nested/model-00002-of-00002.gguf", SizeBytes: 6, SHA256: ""},
+	}
+	for i := range files {
+		destination, err := ResolveDestination(base, repository, files[i].ModelFile)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.MkdirAll(filepath.Dir(destination.Artifact), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		payload := []byte("part-" + string(rune('1'+i)))
+		if err := os.WriteFile(destination.Artifact, payload, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		files[i].SHA256, err = HashFile(context.Background(), destination.Artifact)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	stem, _, err := ShardSet(ModelFile{Path: files[0].ModelFile}, []ModelFile{{Path: files[0].ModelFile, Size: files[0].SizeBytes}, {Path: files[1].ModelFile, Size: files[1].SizeBytes}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	manifestDestination, err := ResolveDestination(base, repository, stem)
+	if err != nil {
+		t.Fatal(err)
+	}
+	manifest := Manifest{SchemaVersion: 2, RepositoryID: repository, Revision: "abc", Files: files}
+	if err := WriteManifestAtomic(manifestDestination.Artifact+".json", manifest); err != nil {
+		t.Fatal(err)
+	}
+	index, err := BuildInstalledIndex(base)
+	if err != nil || len(index.Installations) != 1 {
+		t.Fatalf("index: %+v %v", index, err)
+	}
+	if _, err := FindInstallation(index, repository+"/"+stem); err != nil {
+		t.Fatalf("logical nested model lookup failed: %v", err)
+	}
+	if _, err := FindInstallation(index, repository+"/"+files[0].ModelFile); err != nil {
+		t.Fatalf("nested shard lookup failed: %v", err)
+	}
+	verification, err := Verify(context.Background(), index.Installations[0])
+	if err != nil || verification.Status != "VERIFIED" || len(verification.Files) != 2 || verification.Files[0].ActualSHA256 == "" {
+		t.Fatalf("nested shard verification: %+v %v", verification, err)
+	}
+}
+
+func TestCollapseShardInstallations(t *testing.T) {
+	aggregate := Installation{Manifest: Manifest{SchemaVersion: 2, RepositoryID: "org/model", Files: []ManifestFile{{ModelFile: "model-00001-of-00002.gguf"}, {ModelFile: "model-00002-of-00002.gguf"}}}}
+	shard := Installation{Manifest: Manifest{SchemaVersion: 1, RepositoryID: "org/model", ModelFile: "model-00001-of-00002.gguf"}}
+	other := Installation{Manifest: Manifest{SchemaVersion: 1, RepositoryID: "org/model", ModelFile: "mmproj-model.gguf"}}
+	got := collapseShardInstallations([]Installation{shard, aggregate, other})
+	if len(got) != 2 || got[0].Manifest.SchemaVersion != 2 || got[1].Manifest.ModelFile != "mmproj-model.gguf" {
+		t.Fatalf("unexpected collapsed installations: %+v", got)
 	}
 }
 
@@ -161,6 +234,13 @@ func TestInstalledIndexLookups(t *testing.T) {
 	if index.FileState(t.TempDir(), "acme/model", "model.gguf", "other") != FileDifferentRevision {
 		t.Fatal("expected different revision")
 	}
+	sharded := InstalledIndex{Installations: []Installation{{Manifest: Manifest{
+		SchemaVersion: 2, RepositoryID: "acme/sharded", Revision: "rev",
+		Files: []ManifestFile{{ModelFile: "model-00001-of-00002.gguf"}, {ModelFile: "model-00002-of-00002.gguf"}},
+	}}}}
+	if sharded.FileState(t.TempDir(), "acme/sharded", "model-00002-of-00002.gguf", "rev") != FileInstalled {
+		t.Fatal("expected shard to be installed")
+	}
 }
 
 func TestOldHFModelsCommandFallsBackToHubAPI(t *testing.T) {
@@ -183,6 +263,53 @@ func TestOldHFModelsCommandFallsBackToHubAPI(t *testing.T) {
 	revision, files, err := client.ListFiles(context.Background(), "acme/model")
 	if err != nil || revision != "abc" || len(files) != 1 || files[0].Path != "model.gguf" {
 		t.Fatalf("files fallback: %q %+v %v", revision, files, err)
+	}
+}
+
+func TestModelInfoUsesCLIExpansionsAndConfiguredToken(t *testing.T) {
+	hf := filepath.Join(t.TempDir(), "hf")
+	script := "#!/bin/sh\n" +
+		"[ \"$1\" = models ] && [ \"$2\" = info ] && [ \"$3\" = acme/model ] && [ \"$4\" = --expand ] && [ \"$5\" = evalResults,cardData ] && [ \"$6\" = --format ] && [ \"$7\" = json ] && [ \"$HF_TOKEN\" = configured-token ] || exit 2\n" +
+		"printf '%s' '{\"id\":\"acme/model\",\"evalResults\":[{\"value\":0.8}]}'\n"
+	if err := os.WriteFile(hf, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	client := &HFCLIClient{Path: hf, Token: "configured-token", APIBaseURL: "https://hub.test", HTTPClient: &http.Client{Transport: roundTripFunc(func(request *http.Request) (*http.Response, error) {
+		if request.Header.Get("Authorization") != "Bearer configured-token" {
+			t.Error("configured token not sent to Hub API")
+		}
+		body := `{"id":"acme/model","evalResults":[{"filename":".eval_results/test.yaml","data":{"dataset":{"id":"acme/task"},"value":0.8}}]}`
+		return &http.Response{StatusCode: 200, Status: "200 OK", Body: io.NopCloser(strings.NewReader(body)), Header: make(http.Header)}, nil
+	})}}
+	info, err := client.ModelInfo(context.Background(), "acme/model", []string{"evalResults", "cardData"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info["id"] != "acme/model" {
+		t.Fatalf("model info = %#v", info)
+	}
+}
+
+func TestModelInfoFallsBackToDocumentedLegacyDownload(t *testing.T) {
+	hf := filepath.Join(t.TempDir(), "huggingface-cli")
+	script := "#!/bin/sh\n" +
+		"if [ \"$1\" = models ]; then echo \"invalid choice: 'models'\" >&2; exit 2; fi\n" +
+		"[ \"$1\" = download ] && [ \"$2\" = acme/model ] || exit 3\n" +
+		"case \"$*\" in *\".eval_results/*\"*) ;; *) exit 4 ;; esac\n" +
+		"directory=\nwhile [ \"$#\" -gt 0 ]; do if [ \"$1\" = --local-dir ]; then shift; directory=$1; fi; shift; done\n" +
+		"mkdir -p \"$directory/.eval_results\"\n" +
+		"printf '%s\\n' '---' 'base_model: acme/base' 'model-index:' '  - name: acme/model' '    results:' '      - dataset:' '          name: Legacy benchmark' '        metrics:' '          - name: accuracy' '            value: 0.9' '---' > \"$directory/README.md\"\n" +
+		"printf '%s\\n' '- dataset:' '    id: acme/benchmark' '  value: 0.8' > \"$directory/.eval_results/result.yaml\"\n"
+	if err := os.WriteFile(hf, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	client := &HFCLIClient{Path: hf}
+	info, err := client.ModelInfo(context.Background(), "acme/model", []string{"evalResults", "cardData"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(info["eval_results"].([]any)) != 1 || info["card_data"].(map[string]any)["base_model"] != "acme/base" {
+		t.Fatalf("downloaded model metadata = %#v", info)
 	}
 }
 
@@ -262,6 +389,26 @@ func TestHTTPDownloadReportsDownloadAndValidationProgress(t *testing.T) {
 	destination, _ := ResolveDestination(base, "acme/model", "model.gguf")
 	if data, err := os.ReadFile(destination.Artifact); err != nil || !reflect.DeepEqual(data, payload) {
 		t.Fatalf("artifact: %q %v", data, err)
+	}
+}
+
+func TestHTTPDownloadSkipsVerifiedExistingArtifact(t *testing.T) {
+	payload := []byte("model payload")
+	requests := 0
+	client := &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
+		requests++
+		return &http.Response{StatusCode: http.StatusOK, Status: "200 OK", ContentLength: int64(len(payload)), Body: io.NopCloser(strings.NewReader(string(payload))), Header: make(http.Header)}, nil
+	})}
+	base := t.TempDir()
+	request := DownloadRequest{Repository: "acme/model", File: "model.gguf", Revision: "abc", ModelsPath: base, Size: int64(len(payload))}
+	if _, err := DownloadHTTP(context.Background(), client, request, nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := DownloadHTTP(context.Background(), client, request, nil); err != nil {
+		t.Fatal(err)
+	}
+	if requests != 1 {
+		t.Fatalf("HTTP requests = %d, want 1 for a verified existing artifact", requests)
 	}
 }
 

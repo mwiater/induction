@@ -1,9 +1,9 @@
 /.batches
 /.docker-build.log
+/.feature-freeze/
 /.local
 /.pipeline-artifacts
 /.sandbox/
-/.feature-freeze/
 /.sessions/
 /.venv-inspect
 /.vscode/
@@ -21,4 +21,5 @@
 /pipelines/.local/
 /pipelines/**/*.dev.yaml
 /pipelines/**/*.local.yaml
+/scripts/import-pipelines.sh
 /TO_DO.md

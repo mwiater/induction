@@ -302,6 +302,26 @@ func (c *Client) switchModel(ctx context.Context, target string, options ...Swit
 			}
 			result.Unloaded = append(result.Unloaded, *op)
 		}
+	} else if c.opts.maxModels > 1 {
+		loaded := make([]RuntimeModel, 0, len(status.Models))
+		for _, model := range status.Models {
+			if model.ID != target && model.State == ModelRuntimeLoaded {
+				loaded = append(loaded, model)
+			}
+		}
+		if len(loaded) >= c.opts.maxModels {
+			victim := loaded[0]
+			for _, model := range loaded[1:] {
+				if model.LastUsed != nil && (victim.LastUsed == nil || *model.LastUsed < *victim.LastUsed) {
+					victim = model
+				}
+			}
+			op, err := c.changeModelStateLocked(ctx, victim.ID, ModelRuntimeUnloaded)
+			if err != nil {
+				return nil, fmt.Errorf("capacity unload %q: %w", victim.ID, err)
+			}
+			result.Unloaded = append(result.Unloaded, *op)
+		}
 	}
 	op, err := c.changeModelStateLocked(ctx, target, ModelRuntimeLoaded)
 	if err != nil {
@@ -613,6 +633,9 @@ func modelStatusFromMap(m map[string]interface{}) normalizedModelStatus {
 		}
 	} else if _, ok := value.(string); !ok {
 		value = m["state"]
+		if value == nil {
+			value = m["value"]
+		}
 	}
 	if loaded, ok := m["loaded"].(bool); ok && loaded {
 		status.State = ModelRuntimeLoaded

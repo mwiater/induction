@@ -24,7 +24,7 @@ Induction expects a reachable llama.cpp-compatible server with an OpenAI-style
 
    During a travel-planning workflow, a model can use an MCP weather service to check conditions at a destination. The pipeline can also record whether the tool was available, requested, and used successfully. [MCP documentation](docs/MCP.md) · [Application Tools documentation](docs/APPLICATION-TOOLS.md)
 
-4. **Telemetry-driven model comparison** — A generated dashboard (Overview, Performance, Models, Fleet, I/O Modalities, Best Fit, Systemone Models, Intelligence, Variables, and SIA Variables) comparing real model behavior across throughput, startup cost, reasoning density, output yield, workload mix, and model fingerprints. The optional SIA-based Intelligence view is experimental.
+4. **Telemetry-driven model comparison** — A generated dashboard (Overview, Performance, Models, Fleet, I/O Modalities, Best Fit, Systemone Models, and Variables) comparing real model behavior across throughput, startup cost, reasoning density, output yield, workload mix, and model fingerprints.
 
    After running several models against real workloads, the dashboard can show which one is best for interactive prompts, deep reasoning, or high-volume processing. These comparisons use observed behavior rather than isolated benchmark results. [Dashboard documentation](docs/DASHBOARD.md)
 
@@ -36,6 +36,8 @@ Induction expects a reachable llama.cpp-compatible server with an OpenAI-style
 
    A document workflow can accept invoice PDFs and product images from local paths or HTTPS URLs. It can extract their contents, compare the results, and produce a consolidated structured response. [Document pipeline examples](docs/EXAMPLES-DOCUMENT.md) · [Vision and image pipeline examples](docs/EXAMPLES-VISION-IMAGE.md)
 
+   Shared pipeline templates can be resolved against each user's local model fleet without modifying the portable source file. [Pipeline template and model-resolution documentation](docs/PIPELINE-TEMPLATES.md)
+
 7. **Artifact-oriented execution** — Intermediate and final results are persisted as named artifacts, making pipeline runs inspectable, reusable, and suitable for downstream automation.
 
    A research workflow can save extracted facts, evidence tables, summaries, and the final report as separate artifacts. Each stage can be reviewed independently or reused by a later workflow. [Generated pipeline example](docs/EXAMPLES-GENERATED-TASK-MANAGEMENT.md)
@@ -45,6 +47,12 @@ Induction expects a reachable llama.cpp-compatible server with an OpenAI-style
    Once several models have been tested across real workloads, their historical latency, throughput, output characteristics, and workload mix can be reviewed together. This history helps identify the best model for a particular task. [Inference and session documentation](docs/INFERENCE.md) · [Dashboard documentation](docs/DASHBOARD.md)
 
 ## Dependencies
+
+### Published model evaluations
+
+`induction models evals` synchronizes structured Hugging Face evaluation metadata for the configured `/v1/models` inventory into `data/evals/model_evals.json`. These are published evidence records, not local inference measurements. `induction dashboard generate` automatically embeds that registry when it exists and reports whether it was found; if it is absent, the dashboard is generated without published evaluations.
+
+The registry uses compact schema v2. Existing v1 files are validated and migrated on a successful sync, or offline with `induction models evals --beta --migrate-only`. The offline migration keeps the original evaluation IDs and scores. Use `--repo OWNER/NAME --dry-run` for read-only source inspection, `--model ALIAS --dry-run` for one local alias, and `--debug` for per-repository source states and record counts. `evalsToInclude` in `induction.yaml` accepts the canonical families `swe-bench`, `gpqa`, `mmlu-pro`, `hle`, `terminal-bench`, `extractbench`, `ifbench`, `kev`, and `typed-decisions`; configured families are resolved from exact dataset/source identities, filtered before lineage attribution, and stale excluded records are pruned during a full sync. A run that retains valid scores but cannot establish complete discovery exits nonzero and names the incomplete model count; the registry retains known scores. Benchmark metadata is filled only by exact documented rules. Records without a known comparison protocol remain visible as raw evidence and are excluded from weighted rankings.
 
 - A running llama.cpp-compatible inference server started with the `--metrics`
   flag and using the expected OpenAI-style `/v1` API.
@@ -136,8 +144,6 @@ Focused guides:
 - [Application Tools](docs/APPLICATION-TOOLS.md)
 - [Pipelines](docs/PIPELINES.md)
 - [Pipeline schema and field reference](docs/PIPELINE-SCHEMA.md)
-- [Feature coverage matrix](docs/FEATURE-COVERAGE.md)
-- [Feature-freeze implementation ledger](docs/FEATURE-FREEZE.md)
 - [Model manager and inspection](docs/MODELS/MODEL-MANAGER.md)
 - [CLI reference](docs/CLI-REFERENCE.md)
 - [Dashboard metrics](docs/DASHBOARD.md)
@@ -178,6 +184,35 @@ mcpServers:
   - mcpServerAllow: true
     mcpServerName: your-mcp-server-name
     mcpServerURL: your-mcp-server-endpoint
+
+An optional read-only PostgreSQL source accepts explicit references such as
+`induction --pipeline postgres://research`. Enable `configSources.postgres`
+and provide a passwordless `connectionString` in `induction.yaml`. For
+backwards compatibility, `connectionStringEnv` may point to an environment
+variable instead. PostgreSQL reads credentials from `~/.pgpass` or
+`PGPASSFILE`; do not put passwords in YAML.
+Database-backed pipelines that use relative local resources require an
+absolute `resourceBaseDir`.
+
+PostgreSQL utilities are available through `induction postgresql`:
+`listPipelines`, `showPipelines`, `validatePipelines`, `exportPipelines`,
+`comparePipelines`, `check`, `runPipelines`, and `syncPipelines`. The inspection
+and run commands are read-only. `syncPipelines`
+reads only immediate YAML files in `pipelines/`, adds or updates matching
+database rows, and never removes rows that are absent locally. It requires a
+database role with INSERT and UPDATE permission configured as
+`configSources.postgres.writeConnectionString`; read-only commands continue to
+use `connectionString`.
+
+`addPipelines --pipeline FILE` adds one local file without overwriting an
+existing remote name. `removePipelines` provides an interactive arrow-key list
+with Enter-key confirmation for removing an existing remote pipeline.
+
+`runPipelines` provides an interactive arrow-key list and executes the selected
+remote pipeline after Enter using the normal `--pipeline` execution path.
+
+For database provisioning, roles, grants, `.pgpass`, and network guidance, see
+[`docs/POSTGRES.md`](docs/POSTGRES.md).
 # Optional: required only for model-manager commands.
 # modelManager:
 #   searchResults: 20
@@ -305,12 +340,11 @@ rankings; Fleet groups models by operational strengths; I/O Modalities shows
 how images and other non-text inputs change behavior; Best Fit summarizes
 workload-oriented recommendations; and Systemone Models separates decision-
 only models from ordinary text-generation comparisons. Variables exposes the
-underlying telemetry and derived values. The optional Intelligence and SIA
-Variables views appear when an SIA report is available.
+underlying telemetry and derived values.
 
 The dashboard compares observed behavior, not general model quality or task
 accuracy. Use `.dashboardignore` to exclude model IDs from the generated
 projection. See the [dashboard guide](docs/DASHBOARD.md) for the data sources,
 filters, ranking controls, and interpretation details.
 
-<img src=".repo/06-dashboard-best-fit.png" alt="Dashboard: Intelligence" align="top"/>
+<img src=".repo/06-dashboard-best-fit.png" alt="Dashboard: Best Fit" align="top"/>

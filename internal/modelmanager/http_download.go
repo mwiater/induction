@@ -5,12 +5,14 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -28,6 +30,8 @@ const (
 // ProgressUpdate reports transfer progress for one artifact.
 // ProgressUpdate is an exported type in this package's public data model.
 type ProgressUpdate struct {
+	// File identifies the repository-relative artifact being transferred.
+	File string
 	// Phase stores the value represented by this member.
 	Phase TransferPhase
 	// TotalBytes stores the value represented by this member.
@@ -43,9 +47,13 @@ type ProgressFunc func(ProgressUpdate)
 // staging file, reports byte progress, validates it, and atomically installs
 // the artifact before writing its provenance manifest.
 func DownloadHTTP(ctx context.Context, client *http.Client, request DownloadRequest, progress ProgressFunc) (Manifest, error) {
+	progress = progressForFile(request.File, progress)
 	destination, err := ResolveDestination(request.ModelsPath, request.Repository, request.File)
 	if err != nil {
 		return Manifest{}, err
+	}
+	if manifest, ok := verifiedExistingArtifact(ctx, destination, request, progress); ok {
+		return manifest, nil
 	}
 	if !request.Overwrite {
 		if fileExists(destination.Artifact) || fileExists(destination.Manifest) {
@@ -88,6 +96,49 @@ func DownloadHTTP(ctx context.Context, client *http.Client, request DownloadRequ
 	return manifest, nil
 }
 
+func progressForFile(file string, progress ProgressFunc) ProgressFunc {
+	if progress == nil {
+		return nil
+	}
+	return func(update ProgressUpdate) {
+		update.File = file
+		progress(update)
+	}
+}
+
+// verifiedExistingArtifact returns a completed installation only when its
+// manifest describes this exact request and its recorded digest still
+// matches the artifact. A mismatched or incomplete installation falls through
+// to the normal download/resume path.
+func verifiedExistingArtifact(ctx context.Context, destination Destination, request DownloadRequest, progress ProgressFunc) (Manifest, bool) {
+	data, err := os.ReadFile(destination.Manifest)
+	if err != nil {
+		return Manifest{}, false
+	}
+	var manifest Manifest
+	if err := json.Unmarshal(data, &manifest); err != nil || manifest.SchemaVersion != 1 || manifest.ModelFile != filepath.ToSlash(request.File) || manifest.RepositoryID != request.Repository || manifest.Revision != request.Revision || manifest.SHA256 == "" {
+		return Manifest{}, false
+	}
+	if request.Size > 0 && manifest.SizeBytes != request.Size {
+		return Manifest{}, false
+	}
+	if request.ETag != "" && manifest.ETag != request.ETag {
+		return Manifest{}, false
+	}
+	if request.LFSOID != "" && manifest.LFSOID != request.LFSOID {
+		return Manifest{}, false
+	}
+	info, err := os.Stat(destination.Artifact)
+	if err != nil || info.Size() != manifest.SizeBytes {
+		return Manifest{}, false
+	}
+	actual, err := hashFileProgress(ctx, destination.Artifact, info.Size(), progress)
+	if err != nil || !strings.EqualFold(actual, manifest.SHA256) {
+		return Manifest{}, false
+	}
+	return manifest, true
+}
+
 // DownloadMultiHTTP applies the same measured transfer and validation path to
 // every shard and then writes one schema-v2 logical-installation manifest.
 func DownloadMultiHTTP(ctx context.Context, client *http.Client, modelsPath, repository, revision string, files []ModelFile, overwrite bool, progress ProgressFunc, configuredToken ...string) (Manifest, string, error) {
@@ -101,6 +152,10 @@ func DownloadMultiHTTP(ctx context.Context, client *http.Client, modelsPath, rep
 	logical, err := ResolveDestination(modelsPath, repository, stem)
 	if err != nil {
 		return Manifest{}, "", err
+	}
+	manifestPath := logical.Artifact + ".json"
+	if manifest, ok := verifiedExistingShardSet(ctx, manifestPath, modelsPath, repository, revision, set, progress); ok {
+		return manifest, manifestPath, nil
 	}
 	var aggregate int64
 	for _, file := range set {
@@ -128,7 +183,6 @@ func DownloadMultiHTTP(ctx context.Context, client *http.Client, modelsPath, rep
 		destination, _ := ResolveDestination(modelsPath, repository, file.Path)
 		singleManifests = append(singleManifests, destination.Manifest)
 	}
-	manifestPath := logical.Artifact + ".json"
 	if err := WriteManifestAtomic(manifestPath, manifest); err != nil {
 		return Manifest{}, "", err
 	}
@@ -138,6 +192,40 @@ func DownloadMultiHTTP(ctx context.Context, client *http.Client, modelsPath, rep
 		}
 	}
 	return manifest, manifestPath, nil
+}
+
+func verifiedExistingShardSet(ctx context.Context, manifestPath, modelsPath, repository, revision string, files []ModelFile, progress ProgressFunc) (Manifest, bool) {
+	data, err := os.ReadFile(manifestPath)
+	if err != nil {
+		return Manifest{}, false
+	}
+	var manifest Manifest
+	if err := json.Unmarshal(data, &manifest); err != nil || manifest.SchemaVersion != 2 || manifest.RepositoryID != repository || manifest.Revision != revision || len(manifest.Files) != len(files) {
+		return Manifest{}, false
+	}
+	byPath := make(map[string]ManifestFile, len(manifest.Files))
+	for _, file := range manifest.Files {
+		byPath[file.ModelFile] = file
+	}
+	for _, file := range files {
+		recorded, ok := byPath[file.Path]
+		if !ok || recorded.SHA256 == "" || recorded.SizeBytes != file.Size || (file.ETag != "" && recorded.ETag != file.ETag) || (file.LFSOID != "" && recorded.LFSOID != file.LFSOID) {
+			return Manifest{}, false
+		}
+		destination, err := ResolveDestination(modelsPath, repository, file.Path)
+		if err != nil {
+			return Manifest{}, false
+		}
+		info, err := os.Stat(destination.Artifact)
+		if err != nil || info.Size() != recorded.SizeBytes {
+			return Manifest{}, false
+		}
+		actual, err := hashFileProgress(ctx, destination.Artifact, info.Size(), progress)
+		if err != nil || !strings.EqualFold(actual, recorded.SHA256) {
+			return Manifest{}, false
+		}
+	}
+	return manifest, true
 }
 
 // streamHubFile performs the internal operation described by its signature.
@@ -266,6 +354,6 @@ func hashFileProgress(ctx context.Context, path string, total int64, progress Pr
 // reportProgress performs the internal operation described by its signature.
 func reportProgress(callback ProgressFunc, phase TransferPhase, done, total int64) {
 	if callback != nil {
-		callback(ProgressUpdate{phase, done, total})
+		callback(ProgressUpdate{Phase: phase, CompletedBytes: done, TotalBytes: total})
 	}
 }

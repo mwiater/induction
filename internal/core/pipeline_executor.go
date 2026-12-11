@@ -45,13 +45,13 @@ type PipelineStepObserver func(PipelineStepEvent)
 // RunPipelineItem executes every step for one input set in order. It shares
 // the same reference rendering, attachment preparation, request construction,
 // model loading, and inference path used by the console pipeline runner, but
-// keeps all intermediate state in memory for callers such as appliances.
+// keeps all intermediate state in memory for programmatic callers.
 func RunPipelineItem(ctx context.Context, client *Client, pipeline *Pipeline, input InputSet) (*PipelineItemResult, error) {
 	return RunPipelineItemWithObserver(ctx, client, pipeline, input, nil)
 }
 
 // RunPipelineItemWithObserver is RunPipelineItem with a non-persistent,
-// non-sensitive progress callback for appliance logging and other callers.
+// non-sensitive progress callback for logging and other callers.
 func RunPipelineItemWithObserver(ctx context.Context, client *Client, pipeline *Pipeline, input InputSet, observer PipelineStepObserver) (*PipelineItemResult, error) {
 	if client == nil || pipeline == nil {
 		return nil, fmt.Errorf("client and pipeline are required")
@@ -87,7 +87,7 @@ func RunPipelineItemWithObserver(ctx context.Context, client *Client, pipeline *
 			}
 		}
 		if step.ForEach != "" || step.Transform != "" || step.When != nil || step.Decision != nil || step.Classification != nil {
-			err := fmt.Errorf("pipeline step %q uses an unsupported appliance feature", step.Name)
+			err := fmt.Errorf("pipeline step %q uses an unsupported pipeline feature", step.Name)
 			finish(err)
 			return nil, err
 		}
@@ -132,6 +132,9 @@ func RunPipelineItemWithObserver(ctx context.Context, client *Client, pipeline *
 				request.JSONSchema = step.Output.JSONSchema
 			}
 			request.Grammar = step.Output.Grammar
+		}
+		if request.ResponseFormat != nil || request.JSONSchema != nil || strings.TrimSpace(request.Grammar) != "" {
+			disablePipelineToolsForStructuredOutput(&request)
 		}
 		if step.Parameters != nil {
 			request.Temperature = step.Parameters.Temperature

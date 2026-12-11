@@ -239,50 +239,6 @@ func TestWriteDashboardMetricsCreatesIndentedAtomicJSON(t *testing.T) {
 	}
 }
 
-func TestLoadDashboardSIAMetricsDefaultsWhenMissingAndPreservesJSON(t *testing.T) {
-	missing, err := loadDashboardSIAMetrics(filepath.Join(t.TempDir(), "sia.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(missing) != "[]" {
-		t.Fatalf("missing SIA metrics should default to an empty array, got %s", missing)
-	}
-
-	path := filepath.Join(t.TempDir(), "sia.json")
-	if err := os.WriteFile(path, []byte(`{"schema_version":4,"items":320,"prefixes":{"baseline":"large"},"question_manifest":[{"question":"unneeded"}],"model_order":["model-a","ignored-model"],"models":{"model-a":{"status":"complete","metrics":{"sia":0.91},"results":[{"raw":"unneeded"}]},"ignored-model":{"status":"complete","metrics":{"sia":0.92}}}}`), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	contents, err := loadDashboardSIAMetrics(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var decoded map[string]any
-	if err := json.Unmarshal(contents, &decoded); err != nil {
-		t.Fatal(err)
-	}
-	if decoded["items"] != float64(320) || decoded["prefixes"] != nil || decoded["question_manifest"] != nil {
-		t.Fatalf("unexpected SIA metrics: %#v", decoded)
-	}
-	model := decoded["models"].(map[string]any)["model-a"].(map[string]any)
-	if model["metrics"].(map[string]any)["sia"] != 0.91 || model["results"] != nil {
-		t.Fatalf("SIA raw model data was not pruned: %#v", model)
-	}
-	filtered, err := loadDashboardSIAMetricsWithIgnore(path, map[string]bool{"ignored-model": true})
-	if err != nil {
-		t.Fatal(err)
-	}
-	var filteredDecoded map[string]any
-	if err := json.Unmarshal(filtered, &filteredDecoded); err != nil {
-		t.Fatal(err)
-	}
-	if _, ok := filteredDecoded["models"].(map[string]any)["ignored-model"]; ok {
-		t.Fatalf("ignored SIA model was embedded: %#v", filteredDecoded)
-	}
-	if got := filteredDecoded["model_order"].([]any); len(got) != 1 || got[0] != "model-a" {
-		t.Fatalf("ignored SIA model remained in model order: %#v", got)
-	}
-}
-
 func TestNormalizeDashboardInputTypeKeepsFutureMediaClasses(t *testing.T) {
 	for input, want := range map[string]string{"": "", "text": "text", "image": "vision", "vision": "vision", "audio": "audio", "document": "document"} {
 		if got := normalizeDashboardInputType(input); got != want {
@@ -317,7 +273,7 @@ func TestDashboardTemplateUsesRecommendationView(t *testing.T) {
 		t.Fatal(err)
 	}
 	output := string(contents)
-	for _, marker := range []string{`data-view="overview"`, `data-view="performance"`, `data-view="models"`, `data-view="recommendations"`, `data-view="sia"`, `data-view="variables"`, `data-view="sia-variables"`, `id="inspector"`, `id="variablesTableBody"`, `id="recommendation"`, `id="recommendationOrbit"`, `overviewPerformance`, `overviewModels`, `overviewRecommendations`, `rec-evidence`, `signalPulse`, `prefers-reduced-motion`, `id="radar"`, `id="timeBreakdown"`, `id="siaSummary"`, `id="siaVariablesContent"`, `function renderSIA`, `function renderSIAVariables`, `function flattenSIA`, `if (!path && key === "sia") return`, `DASHBOARD_DATA.sia`, `Prompt Processing`, `Image Extraction`, `Document Extraction`, `inputType==='vision'||inputType==='image'`, `input_type||'').toLowerCase()==='document'`, `output_type||'').toLowerCase()==='text'`, `workload==='prompt'`, `workload==='imageExtraction'`, `workload==='documentExtraction'`} {
+	for _, marker := range []string{`data-view="overview"`, `data-view="performance"`, `data-view="models"`, `data-view="recommendations"`, `data-view="variables"`, `id="inspector"`, `id="variablesTableBody"`, `id="recommendation"`, `id="recommendationOrbit"`, `overviewPerformance`, `overviewModels`, `overviewRecommendations`, `rec-evidence`, `signalPulse`, `prefers-reduced-motion`, `id="radar"`, `id="timeBreakdown"`, `Prompt Processing`, `Image Extraction`, `Document Extraction`, `inputType==='vision'||inputType==='image'`, `input_type||'').toLowerCase()==='document'`, `output_type||'').toLowerCase()==='text'`, `workload==='prompt'`, `workload==='imageExtraction'`, `workload==='documentExtraction'`} {
 		if !strings.Contains(output, marker) {
 			t.Fatalf("dashboard template is missing fingerprint marker %q", marker)
 		}

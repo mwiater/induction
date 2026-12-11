@@ -302,10 +302,16 @@ func inspectAndProfileRuntimeModels(ctx context.Context, endpoint string, httpCl
 		family := canonicalModelFamily(model.ID)
 		localPath := runtimeModelPath(model.Status.Args, model.Status.Preset)
 		author, repo := huggingFaceRepository(localPath)
+		if author == "" || repo == "" {
+			author, repo = knownHuggingFaceRepository(model.ID)
+		}
 		flags := modelArchitectureFlags(model.ID)
 		quantizationFile := ""
 		if localPath != "" {
 			quantizationFile = filepath.Base(localPath)
+		}
+		if known := knownRuntimeQuantizationFile(model.ID); known != "" {
+			quantizationFile = known
 		}
 		profiles = append(profiles, runtimeModelProfile{
 			ID:                 model.ID,
@@ -322,6 +328,27 @@ func inspectAndProfileRuntimeModels(ctx context.Context, endpoint string, httpCl
 		})
 	}
 	return jsonResult(profiles)
+}
+
+// knownHuggingFaceRepository supplies stable metadata for runtime IDs whose
+// server status exposes only a local artifact path. The runtime endpoint does
+// not provide enough information to derive a repository in those cases.
+func knownHuggingFaceRepository(modelID string) (string, string) {
+	switch canonicalModelFamily(modelID) {
+	case "agents-a1-apex-35b":
+		return "SC117", "Agents-A1-MTP-APEX-GGUF"
+	default:
+		return "", ""
+	}
+}
+
+func knownRuntimeQuantizationFile(modelID string) string {
+	switch canonicalModelFamily(modelID) {
+	case "agents-a1-apex-35b":
+		return "Agents-A1-MTP-APEX-I-Quality.gguf"
+	default:
+		return ""
+	}
 }
 
 // runtimeModelPath performs the internal operation described by its signature.

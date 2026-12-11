@@ -14,8 +14,13 @@
 
 set -u -o pipefail
 
+#models=(
+#  "Inkling-2-Mini-26B-A3B-Q4_K_XL"
+#)
+
 models=(
-  "Inkling-2-Mini-26B-A3B-Q4_K_XL"
+  "Qwen-4-35B-A3B-MTP-Non-Reasoning-Q4_K_M"
+  "Qwen-4-35B-A3B-MTP-Reasoning-Q4_K_M"
 )
 
 usage() {
