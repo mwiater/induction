@@ -11,7 +11,7 @@ func TestListApplicationTools(t *testing.T) {
 	var output bytes.Buffer
 	root.SetOut(&output)
 	root.SetErr(&output)
-	root.SetArgs([]string{"list", "applicationTools"})
+	root.SetArgs([]string{"tools", "list"})
 	if err := root.Execute(); err != nil {
 		t.Fatal(err)
 	}

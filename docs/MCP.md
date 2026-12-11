@@ -13,7 +13,7 @@ application's approval policy.
 
 Configure servers with `mcpServers` in `induction.yaml`. MCP pipeline examples
 set `usemcp: true` on every step that needs the configured servers. Direct
-inference uses `--usemcp` to opt into MCP; local application tools remain
+inference uses `--use-mcp` to opt into MCP; local application tools remain
 available by default. See the [CLI reference](CLI-REFERENCE.md).
 
 The [MCP pipeline examples](EXAMPLES-MCP-TOOLS.md) demonstrate discovery,

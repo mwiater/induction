@@ -1,8 +1,6 @@
 package cli
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -17,36 +15,46 @@ import (
 // newPostgresqlCommand constructs PostgreSQL pipeline utilities.
 func newPostgresqlCommand(configPath *string) *cobra.Command {
 	command := &cobra.Command{
-		Use:   "postgresql",
+		Use:   "postgresql-commands",
 		Short: "inspect and synchronize PostgreSQL pipeline configurations",
 		Long:  "Inspect PostgreSQL-backed pipeline configurations with the reader connection, or manage them with the separately configured writer connection. The PostgreSQL source must be enabled in induction.yaml.",
-		Example: `  induction postgresql check
-  induction postgresql listPipelines
-  induction postgresql syncPipelines
-  induction postgresql addPipelines --pipeline pipelines/research.yaml
-  induction postgresql removePipelines`,
+		Example: `  induction database check --backend postgres
+  induction pipelines list --store postgres
+  induction pipelines sync --store postgres
+  induction pipelines add --store postgres --pipeline pipelines/research.yaml
+  induction pipelines remove --store postgres`,
 	}
-	command.AddCommand(newPostgresqlListCommand(configPath))
-	command.AddCommand(newPostgresqlShowCommand(configPath))
-	command.AddCommand(newPostgresqlValidateCommand(configPath))
-	command.AddCommand(newPostgresqlExportCommand(configPath))
-	command.AddCommand(newPostgresqlCompareCommand(configPath))
-	command.AddCommand(newPostgresqlCheckCommand(configPath))
-	command.AddCommand(newPostgresqlSyncCommand(configPath))
-	command.AddCommand(newPostgresqlAddCommand(configPath))
-	command.AddCommand(newPostgresqlRemoveCommand(configPath))
-	command.AddCommand(newPostgresqlRunCommand(configPath))
+	commands := []*cobra.Command{
+		newPostgresqlListCommand(configPath), newPostgresqlShowCommand(configPath),
+		newPostgresqlValidateCommand(configPath), newPostgresqlExportCommand(configPath),
+		newPostgresqlSyncCommand(configPath), newPostgresqlAddCommand(configPath),
+		newPostgresqlRemoveCommand(configPath), newPostgresqlRunCommand(configPath),
+	}
+	for _, child := range commands {
+		if child.Name() == "add" || child.Name() == "export" || child.Name() == "remove" || child.Name() == "sync" {
+			child.PreRunE = requirePostgresStore
+		}
+		command.AddCommand(child)
+	}
 	return command
+}
+
+func requirePostgresStore(cmd *cobra.Command, _ []string) error {
+	store, _ := cmd.Flags().GetString("store")
+	if store != "postgres" {
+		return fmt.Errorf("%s requires --store postgres", cmd.CommandPath())
+	}
+	return nil
 }
 
 func newPostgresqlAddCommand(configPath *string) *cobra.Command {
 	var pipelinePath string
 	command := &cobra.Command{
-		Use:   "addPipelines",
+		Use:   "add",
 		Short: "add one local pipeline to PostgreSQL",
 		Long:  "Read one local YAML file and insert it into PostgreSQL. The filename stem becomes the remote pipeline name. The command fails if the local file is missing or that name already exists remotely; it never overwrites an existing row.",
-		Example: `  induction postgresql addPipelines --pipeline pipelines/research.yaml
-  induction --config production.yaml postgresql addPipelines --pipeline ./pipelines/cross-domain-research.yml`,
+		Example: `  induction pipelines add --store postgres --pipeline pipelines/research.yaml
+  induction --config production.yaml pipelines add --store postgres --pipeline ./pipelines/cross-domain-research.yml`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if strings.TrimSpace(pipelinePath) == "" {
@@ -77,17 +85,18 @@ func newPostgresqlAddCommand(configPath *string) *cobra.Command {
 		},
 	}
 	command.Flags().StringVar(&pipelinePath, "pipeline", "", "local pipeline YAML file")
+	markRequiredFlagsForDisplay(command, "store", "pipeline")
 	return command
 }
 
 func newPostgresqlSyncCommand(configPath *string) *cobra.Command {
 	var directory string
 	command := &cobra.Command{
-		Use:   "syncPipelines",
+		Use:   "sync",
 		Short: "add or update root pipeline YAML files in PostgreSQL",
 		Long:  "Synchronize immediate .yaml and .yml files from the selected directory. Each filename stem is the database name. Missing rows are inserted and changed rows are updated in one transaction; database rows without a matching local file are preserved.",
-		Example: `  induction postgresql syncPipelines
-  induction postgresql syncPipelines --directory ./pipelines`,
+		Example: `  induction pipelines sync --store postgres
+  induction pipelines sync --store postgres --directory ./pipelines`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if directory == "" {
@@ -107,6 +116,7 @@ func newPostgresqlSyncCommand(configPath *string) *cobra.Command {
 		},
 	}
 	command.Flags().StringVar(&directory, "directory", "pipelines", "root directory containing pipeline YAML files")
+	markRequiredFlagsForDisplay(command, "store")
 	return command
 }
 
@@ -120,13 +130,17 @@ func loadPostgresResolver(configPath string) (*induction.Config, *configsource.R
 
 func newPostgresqlListCommand(configPath *string) *cobra.Command {
 	return &cobra.Command{
-		Use:   "listPipelines",
-		Short: "list current PostgreSQL pipelines",
-		Long:  "List current pipeline names, descriptions, versions, and update timestamps using the configured reader connection. This command does not modify the database.",
-		Example: `  induction postgresql listPipelines
-  induction --config production.yaml postgresql listPipelines`,
+		Use:   "list",
+		Short: "list pipelines from the selected store",
+		Long:  "List pipeline names from local YAML files by default, or from the PostgreSQL store when --store postgres is selected. This command does not modify either store.",
+		Example: `  induction pipelines list
+  induction pipelines list --store postgres`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			store, _ := cmd.Flags().GetString("store")
+			if store != "postgres" {
+				return listLocalPipelines(cmd)
+			}
 			_, resolver, err := loadPostgresResolver(*configPath)
 			if err != nil {
 				return err
@@ -146,15 +160,56 @@ func newPostgresqlListCommand(configPath *string) *cobra.Command {
 	}
 }
 
+func listLocalPipelines(cmd *cobra.Command) error {
+	entries, err := os.ReadDir("pipelines")
+	if os.IsNotExist(err) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	for _, entry := range entries {
+		if entry.IsDir() {
+			continue
+		}
+		ext := strings.ToLower(filepath.Ext(entry.Name()))
+		if ext != ".yaml" && ext != ".yml" {
+			continue
+		}
+		if _, err := fmt.Fprintln(cmd.OutOrStdout(), strings.TrimSuffix(entry.Name(), filepath.Ext(entry.Name()))); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func newPostgresqlShowCommand(configPath *string) *cobra.Command {
-	return &cobra.Command{
-		Use:   "showPipelines NAME",
-		Short: "print the exact YAML for a PostgreSQL pipeline",
-		Long:  "Fetch one pipeline by its exact database name and write the stored YAML to stdout without parsing, trimming, or reformatting it.",
-		Example: `  induction postgresql showPipelines research
-  induction postgresql showPipelines research > /tmp/research.yaml`,
-		Args: cobra.ExactArgs(1),
+	var pipelineName string
+	command := &cobra.Command{
+		Use:   "inspect [NAME]",
+		Short: "inspect a pipeline from the selected store",
+		Long:  "Inspect one pipeline from the selected store and write its YAML to stdout without parsing, trimming, or reformatting it.",
+		Example: `  induction pipelines inspect --pipeline research
+  induction pipelines inspect --store postgres --pipeline research`,
+		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if pipelineName != "" {
+				args = []string{pipelineName}
+			}
+			if len(args) != 1 {
+				return fmt.Errorf("--pipeline or NAME is required")
+			}
+			store, _ := cmd.Flags().GetString("store")
+			if store != "postgres" {
+				for _, extension := range []string{".yaml", ".yml"} {
+					path := filepath.Join("pipelines", args[0]+extension)
+					if data, readErr := os.ReadFile(path); readErr == nil {
+						_, writeErr := cmd.OutOrStdout().Write(data)
+						return writeErr
+					}
+				}
+				return fmt.Errorf("local pipeline %q was not found", args[0])
+			}
 			_, resolver, err := loadPostgresResolver(*configPath)
 			if err != nil {
 				return err
@@ -172,17 +227,31 @@ func newPostgresqlShowCommand(configPath *string) *cobra.Command {
 			return err
 		},
 	}
+	command.Flags().StringVar(&pipelineName, "pipeline", "", "pipeline name")
+	return command
 }
 
 func newPostgresqlValidateCommand(configPath *string) *cobra.Command {
 	return &cobra.Command{
-		Use:   "validatePipelines NAME",
+		Use:   "validate NAME",
 		Short: "fetch and validate a PostgreSQL pipeline",
 		Long:  "Fetch one PostgreSQL pipeline and pass its exact YAML through the shared Induction parser, defaults, resource resolution, and validation path. No inference is started.",
-		Example: `  induction postgresql validatePipelines research
-  induction --config production.yaml postgresql validatePipelines cross-domain-research`,
+		Example: `  induction pipelines validate --store postgres research
+  induction --config production.yaml pipelines validate --store postgres cross-domain-research`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			store, _ := cmd.Flags().GetString("store")
+			if store != "postgres" {
+				path, err := localPipelinePath(args[0])
+				if err != nil {
+					return err
+				}
+				if _, err := induction.LoadPipeline(path); err != nil {
+					return err
+				}
+				_, err = fmt.Fprintf(cmd.OutOrStdout(), "valid: %s\n", args[0])
+				return err
+			}
 			cfg, resolver, err := loadPostgresResolver(*configPath)
 			if err != nil {
 				return err
@@ -201,14 +270,24 @@ func newPostgresqlValidateCommand(configPath *string) *cobra.Command {
 	}
 }
 
+func localPipelinePath(name string) (string, error) {
+	for _, extension := range []string{".yaml", ".yml"} {
+		path := filepath.Join("pipelines", name+extension)
+		if _, err := os.Stat(path); err == nil {
+			return path, nil
+		}
+	}
+	return "", fmt.Errorf("local pipeline %q was not found", name)
+}
+
 func newPostgresqlExportCommand(configPath *string) *cobra.Command {
 	var output string
 	command := &cobra.Command{
-		Use:   "exportPipelines NAME",
+		Use:   "export NAME",
 		Short: "write the exact PostgreSQL YAML to a local file",
 		Long:  "Fetch one pipeline and save its exact stored YAML bytes to a local file with owner-only permissions. Existing files are overwritten by the operating system write operation.",
-		Example: `  induction postgresql exportPipelines research --output ./tmp/research.yaml
-  induction postgresql exportPipelines research --output /secure/pipelines/research.yaml`,
+		Example: `  induction pipelines export --store postgres research --output ./tmp/research.yaml
+  induction pipelines export --store postgres research --output /secure/pipelines/research.yaml`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if output == "" {
@@ -235,49 +314,7 @@ func newPostgresqlExportCommand(configPath *string) *cobra.Command {
 		},
 	}
 	command.Flags().StringVar(&output, "output", "", "destination file")
-	return command
-}
-
-func newPostgresqlCompareCommand(configPath *string) *cobra.Command {
-	var file string
-	command := &cobra.Command{
-		Use:   "comparePipelines NAME",
-		Short: "compare PostgreSQL YAML with a local file",
-		Long:  "Compare the exact PostgreSQL content with a local file using SHA-256. The command prints a match on success and exits nonzero with both hashes when the files differ.",
-		Example: `  induction postgresql comparePipelines research --file pipelines/research.yaml
-  induction postgresql comparePipelines cross-domain-research --file /tmp/exported.yaml`,
-		Args: cobra.ExactArgs(1),
-		RunE: func(cmd *cobra.Command, args []string) error {
-			if file == "" {
-				return fmt.Errorf("--file is required")
-			}
-			_, resolver, err := loadPostgresResolver(*configPath)
-			if err != nil {
-				return err
-			}
-			defer resolver.Close()
-			reference, err := configsource.PostgresReference(args[0])
-			if err != nil {
-				return err
-			}
-			result, err := resolver.Fetch(cmd.Context(), reference)
-			if err != nil {
-				return err
-			}
-			local, err := os.ReadFile(file)
-			if err != nil {
-				return fmt.Errorf("read comparison file %q: %w", file, err)
-			}
-			localHash := sha256.Sum256(local)
-			localSHA := hex.EncodeToString(localHash[:])
-			if localSHA != result.SHA256 {
-				return fmt.Errorf("pipeline %q differs (postgres sha256=%s local sha256=%s)", args[0], result.SHA256, localSHA)
-			}
-			_, err = fmt.Fprintf(cmd.OutOrStdout(), "match: %s sha256=%s\n", args[0], result.SHA256)
-			return err
-		},
-	}
-	command.Flags().StringVar(&file, "file", "", "local YAML file")
+	markRequiredFlagsForDisplay(command, "store", "output")
 	return command
 }
 
@@ -286,8 +323,8 @@ func newPostgresqlCheckCommand(configPath *string) *cobra.Command {
 		Use:   "check",
 		Short: "check PostgreSQL configuration and connectivity",
 		Long:  "Validate the enabled PostgreSQL configuration and establish a live connection using the reader DSN. Passwords are obtained through .pgpass or PGPASSFILE and are never printed.",
-		Example: `  induction postgresql check
-  induction --config production.yaml postgresql check`,
+		Example: `  induction database check --backend postgres
+  induction --config production.yaml database check --backend postgres`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			_, resolver, err := loadPostgresResolver(*configPath)

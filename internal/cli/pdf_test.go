@@ -11,7 +11,7 @@ func TestPDFPreview(t *testing.T) {
 	var output bytes.Buffer
 	command.SetOut(&output)
 	command.SetErr(&output)
-	command.SetArgs([]string{"pdf", "preview", "--file", "../../data/fixtures/documents/fixture-01.pdf"})
+	command.SetArgs([]string{"tools", "preview-pdf", "--file", "../../data/fixtures/documents/fixture-01.pdf"})
 
 	if err := command.Execute(); err != nil {
 		t.Fatal(err)
@@ -23,7 +23,7 @@ func TestPDFPreview(t *testing.T) {
 
 func TestPDFPreviewRequiresFile(t *testing.T) {
 	command := NewRootCommand()
-	command.SetArgs([]string{"pdf", "preview"})
+	command.SetArgs([]string{"tools", "preview-pdf"})
 
 	err := command.Execute()
 	if err == nil || !strings.Contains(err.Error(), "required flag(s) \"file\"") {

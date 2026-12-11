@@ -16,15 +16,15 @@ new pipeline files; it does not modify the templates or session data.
 
 ## Commands
 
-### `models fit`
+### `sessions fit-models`
 
 Build the historical fit index used by resolution:
 
 ```bash
-induction models --beta fit
+induction sessions fit-models
 ```
 
-The model-manager group is beta-gated. The default output is
+The model-manager group is available in the release-ready CLI. The default output is
 `data/.local/models/modelsFit.json`.
 
 Example output:
@@ -36,22 +36,22 @@ Model-fit index written to data/.local/models/modelsFit.json (26 shapes, 3816 su
 Options include:
 
 ```bash
-induction models --beta fit --objective balanced --min-observations 5
-induction models --beta fit --sessions-dir .sessions --output /tmp/modelsFit.json --quiet
-induction models --beta fit --json
+induction sessions fit-models --objective balanced --min-observations 5
+induction sessions fit-models --sessions-dir .sessions --output /tmp/modelsFit.json --quiet
+induction sessions fit-models --json
 ```
 
 Objectives are `balanced`, `reliability`, `latency`, and `throughput`.
 The generated file records canonical shape keys, scores, evidence, metric
 coverage, actual tool use, tool availability, and observation time bounds.
 
-### `models redistribute`
+### Removed redistribution experiment
 
 Inspect the local model catalog and pipeline modality requirements without
 modifying anything:
 
 ```bash
-induction models --beta redistribute --pipelines-dir pipeline-templates
+The unfinished redistribution command has been removed from the public CLI.
 ```
 
 The command emits JSON describing models, input/output modalities, configured
@@ -64,7 +64,7 @@ Resolve unavailable step model IDs against the local model fleet and write a
 runnable pipeline:
 
 ```bash
-induction pipeline resolve \
+induction pipelines resolve \
   pipeline-templates/pipeline.image-text.yaml
 ```
 
@@ -87,7 +87,7 @@ relative to the generated pipeline location.
 Use an explicit output path or overwrite an existing file with `--force`:
 
 ```bash
-induction pipeline resolve \
+induction pipelines resolve \
   pipeline-templates/pipeline.image-text.yaml \
   --output pipelines/forms.yaml --force
 ```
@@ -97,7 +97,7 @@ induction pipeline resolve \
 Preview decisions without writing a pipeline:
 
 ```bash
-induction pipeline resolve \
+induction pipelines resolve \
   pipeline-templates/pipeline.image-text.yaml \
   --dry-run
 ```
@@ -105,7 +105,7 @@ induction pipeline resolve \
 For automation, request JSON:
 
 ```bash
-induction pipeline resolve \
+induction pipelines resolve \
   pipeline-templates/pipeline.image-text.yaml \
   --dry-run --json
 ```
@@ -139,7 +139,7 @@ Example JSON:
 Resolve all `*.yaml` templates into a destination directory:
 
 ```bash
-induction pipeline resolve \
+induction pipelines resolve \
   --input-dir pipeline-templates \
   --output-dir pipelines
 ```
@@ -152,7 +152,7 @@ single-template resolution.
 Require every replacement to have a recommended historical fit:
 
 ```bash
-induction pipeline resolve \
+induction pipelines resolve \
   pipeline-templates/pipeline.image-text.yaml \
   --strict
 ```
@@ -167,17 +167,17 @@ evidence steps.
 The default objective is `balanced`:
 
 ```bash
-induction pipeline resolve TEMPLATE --objective balanced
-induction pipeline resolve TEMPLATE --objective reliability
-induction pipeline resolve TEMPLATE --objective latency
-induction pipeline resolve TEMPLATE --objective throughput
+induction pipelines resolve TEMPLATE --objective balanced
+induction pipelines resolve TEMPLATE --objective reliability
+induction pipelines resolve TEMPLATE --objective latency
+induction pipelines resolve TEMPLATE --objective throughput
 ```
 
 For consistent results, generate the fit file with the same objective:
 
 ```bash
-induction models --beta fit --objective latency
-induction pipeline resolve TEMPLATE --objective latency
+induction sessions fit-models --objective latency
+induction pipelines resolve TEMPLATE --objective latency
 ```
 
 ## End-to-end workflow
@@ -188,10 +188,10 @@ This example resolves and runs the shared image/text template.
 
 ```bash
 induction server inspect --json
-induction models --beta refresh
+induction model-manager sync-catalog
 ```
 
-`models refresh` saves a raw catalog snapshot at
+`model-manager sync-catalog` saves a raw catalog snapshot at
 `data/.local/v1_models.json`. Resolution queries the live catalog directly.
 
 ### 2. Generate historical fit data
@@ -199,13 +199,13 @@ induction models --beta refresh
 After representative local model runs have created sessions:
 
 ```bash
-induction models --beta fit --objective balanced
+induction sessions fit-models --objective balanced
 ```
 
 ### 3. Preview the template resolution
 
 ```bash
-induction pipeline resolve \
+induction pipelines resolve \
   pipeline-templates/pipeline.image-text.yaml \
   --dry-run --json > /tmp/image-text-resolution.json
 ```
@@ -216,7 +216,7 @@ steps in the JSON report.
 ### 4. Write the local pipeline
 
 ```bash
-induction pipeline resolve \
+induction pipelines resolve \
   pipeline-templates/pipeline.image-text.yaml \
   --output pipelines/pipeline.image-text.yaml
 ```

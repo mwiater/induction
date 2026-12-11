@@ -9,7 +9,7 @@ continues.
 List the currently registered tools with:
 
 ```bash
-induction list applicationTools
+induction tools list
 ```
 
 The command prints each tool name and description in this form:
@@ -92,6 +92,6 @@ object, and writes `final-output.json` under the run's
 `.pipeline-artifacts/<run-id>/` directory.
 
 Application tools remain available by default. Direct inference must use
-`--usemcp` to opt into configured MCP servers; that does not disable these
+`--use-mcp` to opt into configured MCP servers; that does not disable these
 host-managed local tools. Pipeline steps must set `usemcp: true` to opt into
 configured MCP servers.

@@ -50,9 +50,9 @@ Induction expects a reachable llama.cpp-compatible server with an OpenAI-style
 
 ### Published model evaluations
 
-`induction models evals` synchronizes structured Hugging Face evaluation metadata for the configured `/v1/models` inventory into `data/evals/model_evals.json`. These are published evidence records, not local inference measurements. `induction dashboard generate` automatically embeds that registry when it exists and reports whether it was found; if it is absent, the dashboard is generated without published evaluations.
+`induction model-manager sync-evaluations` synchronizes structured Hugging Face evaluation metadata for the configured `/v1/models` inventory into `data/evals/model_evals.json`. These are published evidence records, not local inference measurements. `induction tools generate-dashboard` automatically embeds that registry when it exists and reports whether it was found; if it is absent, the dashboard is generated without published evaluations.
 
-The registry uses compact schema v2. Existing v1 files are validated and migrated on a successful sync, or offline with `induction models evals --beta --migrate-only`. The offline migration keeps the original evaluation IDs and scores. Use `--repo OWNER/NAME --dry-run` for read-only source inspection, `--model ALIAS --dry-run` for one local alias, and `--debug` for per-repository source states and record counts. `evalsToInclude` in `induction.yaml` accepts the canonical families `swe-bench`, `gpqa`, `mmlu-pro`, `hle`, `terminal-bench`, `extractbench`, `ifbench`, `kev`, and `typed-decisions`; configured families are resolved from exact dataset/source identities, filtered before lineage attribution, and stale excluded records are pruned during a full sync. A run that retains valid scores but cannot establish complete discovery exits nonzero and names the incomplete model count; the registry retains known scores. Benchmark metadata is filled only by exact documented rules. Records without a known comparison protocol remain visible as raw evidence and are excluded from weighted rankings.
+The registry uses compact schema v2. Existing v1 files are validated and migrated on a successful sync, or offline with `induction model-manager sync-evaluations --migrate-only`. The offline migration keeps the original evaluation IDs and scores. Use `--repo OWNER/NAME --dry-run` for read-only source inspection, `--model ALIAS --dry-run` for one local alias, and `--debug` for per-repository source states and record counts. `evalsToInclude` in `induction.yaml` accepts the canonical families `swe-bench`, `gpqa`, `mmlu-pro`, `hle`, `terminal-bench`, `extractbench`, `ifbench`, `kev`, and `typed-decisions`; configured families are resolved from exact dataset/source identities, filtered before lineage attribution, and stale excluded records are pruned during a full sync. A run that retains valid scores but cannot establish complete discovery exits nonzero and names the incomplete model count; the registry retains known scores. Benchmark metadata is filled only by exact documented rules. Records without a known comparison protocol remain visible as raw evidence and are excluded from weighted rankings.
 
 - A running llama.cpp-compatible inference server started with the `--metrics`
   flag and using the expected OpenAI-style `/v1` API.
@@ -194,21 +194,20 @@ variable instead. PostgreSQL reads credentials from `~/.pgpass` or
 Database-backed pipelines that use relative local resources require an
 absolute `resourceBaseDir`.
 
-PostgreSQL utilities are available through `induction postgresql`:
-`listPipelines`, `showPipelines`, `validatePipelines`, `exportPipelines`,
-`comparePipelines`, `check`, `runPipelines`, and `syncPipelines`. The inspection
-and run commands are read-only. `syncPipelines`
-reads only immediate YAML files in `pipelines/`, adds or updates matching
+PostgreSQL pipeline operations are available through `induction pipelines` with
+`--store postgres`: `list`, `inspect`, `validate`, `export`, `run`, and `sync`.
+The inspection and run commands are read-only. `pipelines sync` reads only immediate
+YAML files in `pipelines/`, adds or updates matching
 database rows, and never removes rows that are absent locally. It requires a
 database role with INSERT and UPDATE permission configured as
 `configSources.postgres.writeConnectionString`; read-only commands continue to
 use `connectionString`.
 
-`addPipelines --pipeline FILE` adds one local file without overwriting an
-existing remote name. `removePipelines` provides an interactive arrow-key list
+`pipelines add --store postgres --pipeline FILE` adds one local file without overwriting an
+existing remote name. `pipelines remove --store postgres` provides an interactive arrow-key list
 with Enter-key confirmation for removing an existing remote pipeline.
 
-`runPipelines` provides an interactive arrow-key list and executes the selected
+`pipelines run --store postgres` provides an interactive arrow-key list and executes the selected
 remote pipeline after Enter using the normal `--pipeline` execution path.
 
 For database provisioning, roles, grants, `.pgpass`, and network guidance, see
@@ -249,7 +248,7 @@ optional sections you need, and replace placeholder values before use:
 | `modelManager.searchResults` | Number of model search results to return. |
 | `modelManager.preferredProviders` | Provider order used by model searches and downloads. |
 | `modelManager.modelsPath` | Local directory containing downloaded models. |
-| `modelManager.huggingFaceToken` | Optional Hugging Face access token for model operations. |
+| `modelManager.huggingFaceToken` | Hugging Face API key required for remote model-manager operations. |
 | `resourceBudget.reasoning.cutoff.enabled` | Enable global reasoning cutoff. |
 | `resourceBudget.reasoning.cutoff.maxTokens` | Maximum reasoning tokens observed through live slot metrics. |
 | `resourceBudget.reasoning.cutoff.maxSeconds` | Maximum elapsed time after reasoning begins. |
@@ -260,7 +259,7 @@ thresholds are optional and may be omitted or left blank. The first configured
 threshold reached ends reasoning.
 
 Direct inference and pipeline steps do not use MCP unless explicitly opted in:
-use `--usemcp` for direct inference or `usemcp: true` for a pipeline step. Chat
+use `--use-mcp` for direct inference or `usemcp: true` for a pipeline step. Chat
 sessions are stored as private JSON under `.sessions/`, and application
 diagnostics are written to `induction.log`.
 
@@ -289,11 +288,11 @@ induction "Hello!" --model my-model
 
 # Unattended document question-answering.
 induction --model "MODEL" --document PATH \
-  --userPrompt "Summarize this document." --autosubmit
+  --user-prompt "Summarize this document." --auto-submit
 
 # Structured output.
-induction --model "MODEL" --userPrompt "Return a JSON greeting." \
-  --responseFormat json_object --autosubmit --autoexit
+induction --model "MODEL" --user-prompt "Return a JSON greeting." \
+  --response-format json_object --auto-submit --auto-exit
 
 # A reusable pipeline.
 induction --pipeline pipelines/pipeline.prompt-optimization-01.yaml
@@ -305,7 +304,7 @@ induction --pipeline pipelines/pipeline.emergent-knowledge-graph-01.yaml
 induction server inspect --json
 
 # Generate the dashboard projection.
-induction dashboard generate
+induction tools generate-dashboard
 ```
 
 Use `induction help` or see the [CLI reference](docs/CLI-REFERENCE.md) for
@@ -327,7 +326,7 @@ single-branch review routing and a multi-level decision tree.
 # Dashboards
 
 The dashboard is a self-contained, historical model observatory generated from
-your persisted sessions. Run `induction dashboard generate` after exercising
+your persisted sessions. Run `induction tools generate-dashboard` after exercising
 one or more models; it writes the JSON projection to
 `data/dashboard/session_metrics.json` and the standalone HTML dashboard to
 `data/dashboard/dashboard.html`. Open the HTML directly in a browser—no

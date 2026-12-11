@@ -16,14 +16,29 @@ type runPipelineModel struct {
 
 // newPostgresqlRunCommand constructs the interactive remote pipeline runner.
 func newPostgresqlRunCommand(configPath *string) *cobra.Command {
-	return &cobra.Command{
-		Use:   "runPipelines",
+	var pipelineName string
+	command := &cobra.Command{
+		Use:   "run [NAME]",
 		Short: "select and execute a PostgreSQL pipeline",
 		Long:  "Open an interactive list of current PostgreSQL pipelines. Use Up/Down or arrow keys to select a pipeline and press Enter to execute it through the same pipeline path as --pipeline postgres://NAME.",
-		Example: `  induction postgresql runPipelines
-  induction --config production.yaml postgresql runPipelines`,
-		Args: cobra.NoArgs,
-		RunE: func(cmd *cobra.Command, _ []string) error {
+		Example: `  induction pipelines run --store postgres
+  induction --config production.yaml pipelines run --store postgres`,
+		Args: cobra.MaximumNArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if pipelineName != "" {
+				args = []string{pipelineName}
+			}
+			store, _ := cmd.Flags().GetString("store")
+			if store != "postgres" {
+				if len(args) != 1 {
+					return fmt.Errorf("--pipeline or NAME is required for local pipeline execution")
+				}
+				path, err := localPipelinePath(args[0])
+				if err != nil {
+					return err
+				}
+				return runInference(cmd.Context(), inferenceFlags{config: *configPath, pipeline: path}, cmd.InOrStdin(), cmd.OutOrStdout())
+			}
 			_, resolver, err := loadPostgresResolver(*configPath)
 			if err != nil {
 				return err
@@ -47,6 +62,8 @@ func newPostgresqlRunCommand(configPath *string) *cobra.Command {
 			return runInference(cmd.Context(), inferenceFlags{config: *configPath, pipeline: selected}, cmd.InOrStdin(), cmd.OutOrStdout())
 		},
 	}
+	command.Flags().StringVar(&pipelineName, "pipeline", "", "pipeline name")
+	return command
 }
 
 func (m runPipelineModel) Init() tea.Cmd { return nil }

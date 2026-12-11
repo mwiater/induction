@@ -16,8 +16,8 @@ The supported deployment uses:
 | Write role | `induction_writer` |
 
 The read role is used for pipeline execution and inspection commands. The
-write role is used only by `syncPipelines`, `addPipelines`, and
-`removePipelines`.
+write role is used only by `pipelines sync`, `pipelines add`, and
+`pipelines remove`.
 
 ## Database setup
 
@@ -196,35 +196,34 @@ For compatibility, read access may use `connectionStringEnv` instead of
 Read-only commands use the reader DSN:
 
 ```bash
-induction postgresql check
-induction postgresql listPipelines
-induction postgresql showPipelines research
-induction postgresql validatePipelines research
-induction postgresql exportPipelines research --output /path/to/research.yaml
-induction postgresql comparePipelines research --file /path/to/research.yaml
-induction postgresql runPipelines
+induction database check --backend postgres
+induction pipelines list --store postgres
+induction pipelines inspect --store postgres --pipeline research
+induction pipelines validate --store postgres research
+induction pipelines export --store postgres research --output /path/to/research.yaml
+induction pipelines run --store postgres
 ```
 
 Management commands use the writer DSN:
 
 ```bash
-induction postgresql syncPipelines
-induction postgresql addPipelines --pipeline pipelines/research.yaml
-induction postgresql removePipelines
+induction pipelines sync --store postgres
+induction pipelines add --store postgres --pipeline pipelines/research.yaml
+induction pipelines remove --store postgres
 ```
 
-`syncPipelines` reads only immediate `.yaml` and `.yml` files in `pipelines/`
+`pipelines sync` reads only immediate `.yaml` and `.yml` files in `pipelines/`
 and uses each filename stem as the database name. It inserts missing rows and
 updates changed rows in one transaction. It never removes rows that are not
 represented by local files. Use `--directory DIR` to select another root
 directory.
 
-`addPipelines` reads one local file, uses its filename stem, and rejects the
-operation when that remote name already exists. `removePipelines` lists current
+`pipelines add` reads one local file, uses its filename stem, and rejects the
+operation when that remote name already exists. `pipelines remove` lists current
 rows, accepts arrow-key selection, asks for `y`/`n` confirmation after Enter,
 and refreshes the list after a successful deletion or cancellation.
 
-`runPipelines` lists remote pipelines using the reader connection. Select one
+`pipelines run` lists remote pipelines using the reader connection. Select one
 with the arrow keys and press Enter to execute it through the same path as:
 
 ```bash
@@ -260,13 +259,12 @@ Induction does not override explicit PostgreSQL TLS settings.
 After configuration, verify the following:
 
 ```bash
-induction postgresql check
-induction postgresql listPipelines
-induction postgresql syncPipelines
-induction postgresql comparePipelines research --file pipelines/research.yaml
+induction database check --backend postgres
+induction pipelines list --store postgres
+induction pipelines sync --store postgres
 ```
 
-Confirm that a second `syncPipelines` with unchanged files reports no changed
+Confirm that a second `pipelines sync` with unchanged files reports no changed
 rows, that a modified file increments its database version, and that a remote
 pipeline absent from `pipelines/` remains present. Keep backups of the
 database and local YAML files; the table stores only the current revision.

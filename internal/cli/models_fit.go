@@ -15,7 +15,7 @@ func newModelsFitCommand() *cobra.Command {
 	var outputJSON bool
 	var quiet bool
 	cmd := &cobra.Command{
-		Use:   "fit",
+		Use:   "fit-models",
 		Short: "build a historical model-fit index from persisted sessions",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {

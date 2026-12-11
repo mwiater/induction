@@ -11,7 +11,7 @@ import (
 
 func TestPostgresqlCommandRegistersUtilities(t *testing.T) {
 	command := newPostgresqlCommand(new(string))
-	want := map[string]bool{"listPipelines": true, "showPipelines": true, "validatePipelines": true, "exportPipelines": true, "comparePipelines": true, "check": true, "syncPipelines": true, "addPipelines": true, "removePipelines": true, "runPipelines": true}
+	want := map[string]bool{"list": true, "inspect": true, "validate": true, "export": true, "sync": true, "add": true, "remove": true, "run": true}
 	for _, child := range command.Commands() {
 		if !want[child.Name()] {
 			t.Errorf("unexpected PostgreSQL command %q", child.Name())
@@ -70,10 +70,7 @@ func TestPostgresqlCommandRejectsUnexpectedArguments(t *testing.T) {
 			check = child
 		}
 	}
-	if check == nil {
-		t.Fatal("check command not registered")
-	}
-	if err := check.Args(check, []string{"unexpected"}); err == nil {
-		t.Fatal("check accepted an unexpected argument")
+	if check != nil {
+		t.Fatal("check must be exposed under database, not pipelines")
 	}
 }
