@@ -26,12 +26,12 @@ type removePipelineListMsg struct {
 type removePipelineErrorMsg struct{ err error }
 
 func newPostgresqlRemoveCommand(configPath *string) *cobra.Command {
-	return &cobra.Command{
-		Use:   "removePipelines",
+	command := &cobra.Command{
+		Use:   "remove NAME",
 		Short: "remove a PostgreSQL pipeline interactively",
 		Long:  "Open an interactive list of current PostgreSQL pipelines. Use Up/Down or arrow keys to select a row, press Enter, then press y to delete or n to cancel. After either choice, the list remains available; successful deletion refreshes it.",
-		Example: `  induction postgresql removePipelines
-  induction --config production.yaml postgresql removePipelines`,
+		Example: `  induction pipelines remove --store postgres
+  induction --config production.yaml pipelines remove --store postgres`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			_, resolver, err := loadPostgresResolver(*configPath)
@@ -50,6 +50,8 @@ func newPostgresqlRemoveCommand(configPath *string) *cobra.Command {
 			return err
 		},
 	}
+	markRequiredFlagsForDisplay(command, "store")
+	return command
 }
 
 func (m removePipelineModel) Init() tea.Cmd { return nil }

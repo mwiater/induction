@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -16,36 +15,46 @@ import (
 )
 
 type hfCommandOptions struct {
-	revision, out                   string
+	revision, out, model            string
 	limit                           int
 	json                            bool
 	ctx                             int
 	file, direction                 string
 	depth, maxNodes, offset, length int
-	config, split, owner, query     string
 }
 
 func addHFCommonFlags(c *cobra.Command, o *hfCommandOptions) {
+	c.Flags().StringVar(&o.model, "model", "", "model repository identifier")
 	c.Flags().StringVar(&o.revision, "revision", "main", "repository revision")
 	c.Flags().IntVar(&o.limit, "limit", hfDefaultLimit, "maximum results (1-500)")
-	c.Flags().StringVar(&o.out, "out", "", "explicit export destination")
+	c.Flags().StringVar(&o.out, "output", "", "explicit export destination")
 	c.Flags().BoolVar(&o.json, "json", false, "write JSON output")
 }
 
-func newHFModelCommands(configPath *string) []*cobra.Command {
-	return []*cobra.Command{newHFModelCard(configPath), newHFLineage(configPath), newHFGGUF(configPath), newHFEvaluations(configPath), newHFTree(configPath), newHFCollections(configPath)}
+func hfRepository(o hfCommandOptions, args []string) (string, error) {
+	if o.model != "" {
+		if len(args) != 0 {
+			return "", fmt.Errorf("--model cannot be combined with a repository argument")
+		}
+		return o.model, nil
+	}
+	if len(args) != 1 {
+		return "", fmt.Errorf("--model or REPOSITORY is required")
+	}
+	return args[0], nil
 }
 
-func newHFDatasetCommand(configPath *string) *cobra.Command {
-	c := &cobra.Command{Use: "datasets", Short: "inspect Hugging Face datasets"}
-	c.AddCommand(newHFDatasetSearch(configPath), newHFDatasetViewer(configPath))
-	return c
+func newHFModelCommands(configPath *string) []*cobra.Command {
+	return []*cobra.Command{newHFModelCard(configPath), newHFLineage(configPath), newHFGGUF(configPath), newHFTree(configPath)}
 }
 
 func hfToken(configPath string) (string, error) {
 	cfg, err := induction.LoadConfig(configPath)
 	if err != nil {
 		return "", err
+	}
+	if strings.TrimSpace(cfg.ModelManager.HuggingFaceToken) == "" {
+		return "", fmt.Errorf("Hugging Face API key is required for this command; set modelManager.huggingFaceToken in %s", configPath)
 	}
 	return cfg.ModelManager.HuggingFaceToken, nil
 }
@@ -128,12 +137,16 @@ func writeHFExport(destination string, v any) error {
 
 func newHFModelCard(configPath *string) *cobra.Command {
 	var o hfCommandOptions
-	c := &cobra.Command{Use: "card [repo]", Short: "show a Hugging Face model card", Args: cobra.ExactArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
+	c := &cobra.Command{Use: "inspect-card [REPOSITORY]", Short: "inspect a model card from the model provider", Args: cobra.MaximumNArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
+		repo, err := hfRepository(o, args)
+		if err != nil {
+			return err
+		}
 		t, e := hfToken(*configPath)
 		if e != nil {
 			return e
 		}
-		return runHF(cmd.Context(), cmd.OutOrStdout(), cmd.ErrOrStderr(), t, func(h *hfClient) (hfEnvelope, error) { return h.model(cmd.Context(), args[0], o.revision) }, o)
+		return runHF(cmd.Context(), cmd.OutOrStdout(), cmd.ErrOrStderr(), t, func(h *hfClient) (hfEnvelope, error) { return h.model(cmd.Context(), repo, o.revision) }, o)
 	}}
 	addHFCommonFlags(c, &o)
 	return c
@@ -141,13 +154,17 @@ func newHFModelCard(configPath *string) *cobra.Command {
 
 func newHFLineage(configPath *string) *cobra.Command {
 	var o hfCommandOptions
-	c := &cobra.Command{Use: "lineage [repo]", Short: "inspect model lineage metadata", Args: cobra.ExactArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
+	c := &cobra.Command{Use: "inspect-lineage [REPOSITORY]", Short: "inspect model lineage metadata", Args: cobra.MaximumNArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
+		repo, err := hfRepository(o, args)
+		if err != nil {
+			return err
+		}
 		t, e := hfToken(*configPath)
 		if e != nil {
 			return e
 		}
 		return runHF(cmd.Context(), cmd.OutOrStdout(), cmd.ErrOrStderr(), t, func(h *hfClient) (hfEnvelope, error) {
-			r, e := h.model(cmd.Context(), args[0], o.revision)
+			r, e := h.model(cmd.Context(), repo, o.revision)
 			if e == nil {
 				r.Warnings = append(r.Warnings, hfWarning{Code: "lineage_metadata_only", Message: "lineage edges are shown only when present in the repository metadata"})
 			}
@@ -164,12 +181,16 @@ func newHFLineage(configPath *string) *cobra.Command {
 func newHFTree(configPath *string) *cobra.Command {
 	var o hfCommandOptions
 	var recursive, expand bool
-	c := &cobra.Command{Use: "tree [repo]", Short: "browse a repository tree", Args: cobra.ExactArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
+	c := &cobra.Command{Use: "inspect-tree [REPOSITORY]", Short: "inspect a model repository tree", Args: cobra.MaximumNArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
+		repo, err := hfRepository(o, args)
+		if err != nil {
+			return err
+		}
 		t, e := hfToken(*configPath)
 		if e != nil {
 			return e
 		}
-		return runHF(cmd.Context(), cmd.OutOrStdout(), cmd.ErrOrStderr(), t, func(h *hfClient) (hfEnvelope, error) { return h.tree(cmd.Context(), args[0], o.revision, false) }, o)
+		return runHF(cmd.Context(), cmd.OutOrStdout(), cmd.ErrOrStderr(), t, func(h *hfClient) (hfEnvelope, error) { return h.tree(cmd.Context(), repo, o.revision, false) }, o)
 	}}
 	addHFCommonFlags(c, &o)
 	c.Flags().BoolVar(&recursive, "recursive", true, "include descendants")
@@ -179,13 +200,17 @@ func newHFTree(configPath *string) *cobra.Command {
 
 func newHFGGUF(configPath *string) *cobra.Command {
 	var o hfCommandOptions
-	c := &cobra.Command{Use: "gguf [repo]", Short: "inspect GGUF repository metadata", Args: cobra.ExactArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
+	c := &cobra.Command{Use: "inspect-gguf [REPOSITORY]", Short: "inspect GGUF repository metadata", Args: cobra.MaximumNArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
+		repo, err := hfRepository(o, args)
+		if err != nil {
+			return err
+		}
 		t, err := hfToken(*configPath)
 		if err != nil {
 			return err
 		}
 		return runHF(cmd.Context(), cmd.OutOrStdout(), cmd.ErrOrStderr(), t, func(h *hfClient) (hfEnvelope, error) {
-			r, err := h.model(cmd.Context(), args[0], o.revision)
+			r, err := h.model(cmd.Context(), repo, o.revision)
 			if err == nil {
 				r.Warnings = append(r.Warnings, hfWarning{Code: "gguf_header_not_fetched", Message: "repository metadata is shown; use --file only with a future range-inspection implementation"})
 			}
@@ -196,116 +221,4 @@ func newHFGGUF(configPath *string) *cobra.Command {
 	c.Flags().StringVar(&o.file, "file", "", "GGUF file path")
 	c.Flags().IntVar(&o.ctx, "ctx", 8192, "planning context length")
 	return c
-}
-
-func newHFEvaluations(configPath *string) *cobra.Command {
-	var o hfCommandOptions
-	c := &cobra.Command{Use: "evaluations [repo]", Short: "show published evaluation metadata", Args: cobra.ExactArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
-		t, err := hfToken(*configPath)
-		if err != nil {
-			return err
-		}
-		return runHF(cmd.Context(), cmd.OutOrStdout(), cmd.ErrOrStderr(), t, func(h *hfClient) (hfEnvelope, error) { return h.model(cmd.Context(), args[0], o.revision) }, o)
-	}}
-	addHFCommonFlags(c, &o)
-	return c
-}
-
-func newHFCollections(configPath *string) *cobra.Command {
-	var o hfCommandOptions
-	c := &cobra.Command{Use: "collections [slug]", Short: "browse Hugging Face collections", Args: cobra.MaximumNArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
-		t, e := hfToken(*configPath)
-		if e != nil {
-			return e
-		}
-		route := "/api/collections"
-		if len(args) > 0 {
-			route += "/" + args[0]
-		}
-		return runHF(cmd.Context(), cmd.OutOrStdout(), cmd.ErrOrStderr(), t, func(h *hfClient) (hfEnvelope, error) {
-			v, s, e := h.json(cmd.Context(), route, urlValues(o.owner, o.query, o.limit))
-			return hfEnvelope{SchemaVersion: 1, Data: v, Sources: []hfSource{s}}, e
-		}, o)
-	}}
-	addHFCommonFlags(c, &o)
-	c.Flags().StringVar(&o.owner, "owner", "", "collection owner")
-	c.Flags().StringVar(&o.query, "query", "", "local/query filter")
-	return c
-}
-
-func urlValues(owner, query string, limit int) url.Values {
-	q := url.Values{}
-	if owner != "" {
-		q.Set("owner", owner)
-	}
-	if query != "" {
-		q.Set("search", query)
-	}
-	if limit > 0 {
-		q.Set("limit", fmt.Sprint(limit))
-	}
-	return q
-}
-
-func newHFDatasetSearch(configPath *string) *cobra.Command {
-	var o hfCommandOptions
-	c := &cobra.Command{Use: "search [query]", Short: "search Hugging Face datasets", Args: cobra.MaximumNArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
-		if len(args) > 0 {
-			o.query = args[0]
-		}
-		t, e := hfToken(*configPath)
-		if e != nil {
-			return e
-		}
-		return runHF(cmd.Context(), cmd.OutOrStdout(), cmd.ErrOrStderr(), t, func(h *hfClient) (hfEnvelope, error) {
-			qv := url.Values{}
-			if o.query != "" {
-				qv.Set("search", o.query)
-			}
-			v, s, e := h.json(cmd.Context(), "/api/datasets", qv)
-			return hfEnvelope{SchemaVersion: 1, Data: v, Sources: []hfSource{s}}, e
-		}, o)
-	}}
-	addHFCommonFlags(c, &o)
-	c.Flags().StringVar(&o.query, "query", "", "search query")
-	return c
-}
-
-func newHFDatasetViewer(configPath *string) *cobra.Command {
-	var o hfCommandOptions
-	c := &cobra.Command{Use: "view [repo]", Short: "view dataset rows", Args: cobra.ExactArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
-		t, e := hfToken(*configPath)
-		if e != nil {
-			return e
-		}
-		return runHF(cmd.Context(), cmd.OutOrStdout(), cmd.ErrOrStderr(), t, func(h *hfClient) (hfEnvelope, error) {
-			if e := validateHFRepo(args[0]); e != nil {
-				return hfEnvelope{}, e
-			}
-			q := map[string]string{"dataset": args[0], "config": o.config, "split": o.split, "offset": fmt.Sprint(o.offset), "length": fmt.Sprint(o.length)}
-			v, s, e := h.get(cmd.Context(), h.viewer, "/rows", queryFromMap(q), hfJSONLimit)
-			if e != nil {
-				return hfEnvelope{}, e
-			}
-			var data any
-			e = json.Unmarshal(v, &data)
-			return hfEnvelope{SchemaVersion: 1, Data: data, Sources: []hfSource{{URL: s, Repo: args[0], FetchedAt: h.now().UTC().Format("2006-01-02T15:04:05Z"), Method: "GET"}}}, e
-		}, o)
-	}}
-	addHFCommonFlags(c, &o)
-	c.Flags().StringVar(&o.config, "config", "main", "dataset config")
-	c.Flags().StringVar(&o.split, "split", "", "dataset split")
-	c.Flags().IntVar(&o.offset, "offset", 0, "row offset")
-	c.Flags().IntVar(&o.length, "length", 20, "number of rows (max 100)")
-	return c
-}
-
-func queryFromMap(m map[string]string) url.Values {
-	q := url.Values{}
-	for k, v := range m {
-		if v != "" {
-			q.Set(k, v)
-		}
-	}
-	return q
 }

@@ -372,14 +372,14 @@ for a complete sequential routing example.
 Generated pipelines can be created and validated with:
 
 ```bash
-go run ./cmd/induction pipeline generate \
+go run ./cmd/induction pipelines generate \
   --model "Qwen-3.6-35B-A3B-MTP-Coding-Q8_K_XL" \
   --prompt-file data/fixtures/pipelinegen/task-management-api-prompt-01.txt \
   --output pipelines/generated/generated-pipeline-task-management-api.yaml \
   --force \
   --validate
 
-go run ./cmd/induction pipeline generate \
+go run ./cmd/induction pipelines generate \
   --model "Qwen-3.6-35B-A3B-MTP-Coding-Q8_K_XL" \
   --decision-model "Kev-4B-Q8_0" \
   --prompt-file data/fixtures/pipelinegen/plan-a-dinner-party-prompt-02.txt \
@@ -393,7 +393,7 @@ identifies a bounded choice that materially improves the workflow. Supply a
 decision-capable model separately when needed:
 
 ```bash
-go run ./cmd/induction pipeline generate \
+go run ./cmd/induction pipelines generate \
   --model "Qwen-3.6-35B-A3B-MTP-Coding-Q8_K_XL" \
   --decision-model "Kev-4B-Q8_0" \
   --prompt-file data/fixtures/pipelinegen/plan-a-dinner-party-prompt-02.txt \

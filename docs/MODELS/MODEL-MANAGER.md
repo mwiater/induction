@@ -9,17 +9,17 @@ CLI first:
 pip install -U huggingface_hub
 ```
 
-Model-manager commands are beta features and require `--beta`. State-changing
-commands require `--yes` where indicated:
+Model-manager commands are release-ready. Commands that contact Hugging Face
+require `modelManager.huggingFaceToken` in `induction.yaml`:
 
 ```bash
-induction models search "reasoning 7B" --beta
-induction models list --installed --beta
-induction models inspect "author/model-GGUF" --json --beta
-induction models download "author/model-GGUF" "model-Q4_K_M.gguf" --yes --beta
-induction models mmproj --beta
+induction model-manager search "reasoning 7B"
+induction model-manager list
+induction model-manager inspect-card "author/model-GGUF"
+induction model-manager download "author/model-GGUF"
+induction model-manager check-mmproj
 ```
 
 The model manager requires `modelManager.modelsPath` in the configuration.
-`induction pdf preview --file PATH` extracts local PDF text without contacting
+`induction tools preview-pdf --file PATH` extracts local PDF text without contacting
 the server.

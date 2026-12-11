@@ -85,6 +85,13 @@ type SyncResult struct {
 	Changed int64
 }
 
+// DatabaseStatus describes the configured Induction database area.
+type DatabaseStatus struct {
+	Schema string `json:"schema"`
+	Table  string `json:"table"`
+	Ready  bool   `json:"ready"`
+}
+
 // ErrNotFound indicates that a source has no matching configuration.
 var ErrNotFound = errors.New("pipeline configuration not found")
 

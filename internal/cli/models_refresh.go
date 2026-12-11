@@ -18,8 +18,8 @@ const v1ModelsPath = "data/.local/v1_models.json"
 // newModelsRefreshCommand creates the function used by this package.
 func newModelsRefreshCommand(configPath *string) *cobra.Command {
 	return &cobra.Command{
-		Use:   "refresh",
-		Short: "refresh the local raw /v1/models catalog",
+		Use:   "sync-catalog",
+		Short: "synchronize the local model catalog from the inference server",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			cfg, err := induction.LoadConfig(*configPath)

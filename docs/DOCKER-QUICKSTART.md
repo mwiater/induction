@@ -65,11 +65,11 @@ pipeline fixtures when using document or image assets:
 
 ```bash
 docker run -it --rm \
-  induction models list --loaded --beta
+  induction runtime list-models
 
 docker run -it --rm \
   -v "$PWD/data:/induction/data:ro" \
-  induction pdf preview --file /induction/data/fixtures/documents/fixture-01.pdf
+  induction tools preview-pdf --file /induction/data/fixtures/documents/fixture-01.pdf
 ```
 
 ## 5. Run inference and pipeline examples
@@ -94,7 +94,7 @@ docker run -it --rm \
   -v "$PWD/data:/induction/data:ro" \
   induction --model "Qwen-3.5-9B-MTP-General-Q8_0" \
   --document /induction/data/fixtures/documents/fixture-01.pdf \
-  --userPrompt "Summarize this document." --autosubmit
+  --user-prompt "Summarize this document." --auto-submit
 
 # Prompt-optimization pipeline.
 docker run -it --rm \

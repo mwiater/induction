@@ -182,6 +182,61 @@ func (s *postgresSource) check(ctx context.Context) error {
 	return nil
 }
 
+func (s *postgresSource) init(ctx context.Context) error {
+	pool, err := s.getPoolFor(ctx, s.config.WriteConnectionString)
+	if err != nil {
+		return err
+	}
+	queryCtx, cancel := context.WithTimeout(ctx, s.config.QueryTimeout)
+	defer cancel()
+	statements := []string{
+		fmt.Sprintf("CREATE SCHEMA IF NOT EXISTS %s", quoteSchema(s.config.Schema)),
+		fmt.Sprintf("CREATE TABLE IF NOT EXISTS %s (id text PRIMARY KEY DEFAULT md5(random()::text || clock_timestamp()::text), name text NOT NULL UNIQUE, content text NOT NULL, description text, version integer NOT NULL DEFAULT 1, updated_at timestamptz NOT NULL DEFAULT now())", quoteIdentifier(s.config.Schema, s.config.Table)),
+	}
+	for _, statement := range statements {
+		if _, err := pool.Exec(queryCtx, statement); err != nil {
+			return postgresQueryError(queryCtx, err)
+		}
+	}
+	return nil
+}
+
+func (s *postgresSource) migrate(ctx context.Context) error {
+	if err := s.init(ctx); err != nil {
+		return err
+	}
+	pool, err := s.getPoolFor(ctx, s.config.WriteConnectionString)
+	if err != nil {
+		return err
+	}
+	queryCtx, cancel := context.WithTimeout(ctx, s.config.QueryTimeout)
+	defer cancel()
+	for _, statement := range []string{
+		fmt.Sprintf("ALTER TABLE %s ADD COLUMN IF NOT EXISTS description text", quoteIdentifier(s.config.Schema, s.config.Table)),
+		fmt.Sprintf("ALTER TABLE %s ADD COLUMN IF NOT EXISTS version integer NOT NULL DEFAULT 1", quoteIdentifier(s.config.Schema, s.config.Table)),
+		fmt.Sprintf("ALTER TABLE %s ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT now()", quoteIdentifier(s.config.Schema, s.config.Table)),
+	} {
+		if _, err := pool.Exec(queryCtx, statement); err != nil {
+			return postgresQueryError(queryCtx, err)
+		}
+	}
+	return nil
+}
+
+func (s *postgresSource) status(ctx context.Context) (DatabaseStatus, error) {
+	pool, err := s.getPool(ctx)
+	if err != nil {
+		return DatabaseStatus{}, err
+	}
+	queryCtx, cancel := context.WithTimeout(ctx, s.config.QueryTimeout)
+	defer cancel()
+	var exists bool
+	if err := pool.QueryRow(queryCtx, "SELECT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = $1 AND table_name = $2)", s.config.Schema, s.config.Table).Scan(&exists); err != nil {
+		return DatabaseStatus{}, postgresQueryError(queryCtx, err)
+	}
+	return DatabaseStatus{Schema: s.config.Schema, Table: s.config.Table, Ready: exists}, nil
+}
+
 func (s *postgresSource) sync(ctx context.Context, files []PipelineFile) (SyncResult, error) {
 	dsn := s.config.WriteConnectionString
 	if strings.TrimSpace(dsn) == "" {
@@ -273,6 +328,7 @@ func postgresQueryError(ctx context.Context, err error) error {
 }
 
 func quoteIdentifier(schema, table string) string { return pgx.Identifier{schema, table}.Sanitize() }
+func quoteSchema(schema string) string            { return pgx.Identifier{schema}.Sanitize() }
 func hashBytes(data []byte) string                { return fmt.Sprintf("%x", sha256.Sum256(data)) }
 
 func (s *postgresSource) close() {

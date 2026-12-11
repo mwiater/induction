@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 	"text/tabwriter"
@@ -27,7 +28,7 @@ import (
 func NewRootCommand() *cobra.Command {
 	var configPath string
 	var inference inferenceFlags
-	root := &cobra.Command{Use: "induction [PROMPT]", Short: "run inference and manage Induction", Long: "Run inference and manage Induction. With no flags, opens the interactive model selector and waits for chat input. With one positional PROMPT and no flags, it sends that prompt after model selection and keeps the chat open for follow-up questions. The positional shortcut accepts exactly one argument and cannot be combined with flags; existing flag-based workflows and subcommands remain available.", Example: "  induction\n  induction \"Hello!\"\n  induction \"Explain how transformers work\"\n  induction --model <model-id> --userPrompt \"Hello!\"", SilenceUsage: true, SilenceErrors: true,
+	root := &cobra.Command{Use: "induction [PROMPT]", Short: "run inference and manage Induction", Long: "Run inference and manage Induction. With no flags, opens the interactive model selector and waits for chat input. With one positional PROMPT and no flags, it sends that prompt after model selection and keeps the chat open for follow-up questions. The positional shortcut accepts exactly one argument and cannot be combined with flags; existing flag-based workflows and subcommands remain available.", Example: "  induction\n  induction \"Hello!\"\n  induction \"Explain how transformers work\"\n  induction --model <model-id> --user-prompt \"Hello!\"", SilenceUsage: true, SilenceErrors: true,
 
 		Args: func(_ *cobra.Command, _ []string) error { return nil },
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -63,20 +64,14 @@ func NewRootCommand() *cobra.Command {
 	addInferenceFlags(root, &inference)
 	models := newModelManagerCommand(&configPath)
 	root.AddCommand(models)
-	root.AddCommand(newHFDatasetCommand(&configPath))
-	root.AddCommand(newListCommand(root))
 	root.AddCommand(newRuntimeCommand(&configPath))
-	server, modelInspect := newInspectCommands(&configPath)
+	server := newServerCommand(&configPath)
 	root.AddCommand(server)
-	root.AddCommand(newDashboardCommand())
-	root.AddCommand(newUICommand())
 	root.AddCommand(newPipelineCommand(&configPath))
-	root.AddCommand(newPostgresqlCommand(&configPath))
-	root.AddCommand(newPDFCommand())
+	root.AddCommand(newDatabaseCommand(&configPath))
+	root.AddCommand(newToolsCommand(root))
 	sessions := newSessionsCommand()
 	root.AddCommand(sessions)
-	models.AddCommand(modelInspect)
-	markBetaCommandTree(models)
 	return root
 }
 
@@ -155,21 +150,6 @@ func runRootChat(cmd *cobra.Command, configPath, prompt string, submit bool) err
 	return runApplicationTools(cmd.Context(), request, cmd.InOrStdin(), cmd.OutOrStdout(), cfg.Server, options...)
 }
 
-// markBetaCommandTree marks an experimental command and every descendant as
-// requiring an explicit --beta acknowledgement. Each command gets a local
-// flag so Cobra enforces the requirement whether the user invokes a group or
-// one of its subcommands (for example, "models --beta" or
-// "models list --beta").
-func markBetaCommandTree(cmd *cobra.Command) {
-	cmd.Flags().Bool("beta", false, "acknowledge that this feature is in development")
-	if err := cmd.MarkFlagRequired("beta"); err != nil {
-		panic(fmt.Sprintf("mark %s as beta: %v", cmd.CommandPath(), err))
-	}
-	for _, child := range cmd.Commands() {
-		markBetaCommandTree(child)
-	}
-}
-
 // commandInfo holds the command path and short description used by the
 // commands listing.
 // commandInfo is an internal data type used by this package.
@@ -178,49 +158,62 @@ type commandInfo struct {
 	path string
 	// description stores the value represented by this member.
 	description string
+	// requiredFlags stores flags required by the command.
+	requiredFlags string
+	// optionalFlags stores flags accepted optionally by the command.
+	optionalFlags string
+	// executable reports whether the command has no subcommands.
+	executable bool
 }
 
+const requiredFlagsAnnotation = "induction_required_flags"
+
 // newListCommand performs the internal operation described by its signature.
-func newListCommand(root *cobra.Command) *cobra.Command {
+func newListCommandsCommand(root *cobra.Command) *cobra.Command {
+	var simple bool
 	commands := &cobra.Command{
-		Use:   "commands",
+		Use:   "list-commands",
 		Short: "list all commands and subcommands",
-		Long:  "The 'commands' subcommand lists all commands and subcommands in a hierarchical, indented format, with the command path in the first column and its short description in the second column.",
+		Long:  "List all commands and subcommands in a hierarchical table with the command path and its short description. Use --simple to print only executable leaf commands in alphabetical order.",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			commandData := collectCommandData(root, "", "")
-			maxPathLength := 0
+			if simple {
+				paths := make([]string, 0, len(commandData))
+				for _, data := range commandData {
+					if data.executable && !strings.Contains(data.path, "completion") {
+						paths = append(paths, strings.TrimSpace(data.path))
+					}
+				}
+				sort.Strings(paths)
+				for _, path := range paths {
+					if _, err := fmt.Fprintln(cmd.OutOrStdout(), path); err != nil {
+						return err
+					}
+				}
+				return nil
+			}
+			writer := tabwriter.NewWriter(cmd.OutOrStdout(), 0, 4, 2, ' ', 0)
+			_, _ = fmt.Fprintln(writer, "COMMAND\tDESCRIPTION\tREQUIRED FLAGS\tOPTIONAL FLAGS")
+			_, _ = fmt.Fprintln(writer, "-------\t-----------\t--------------\t--------------")
 			for _, data := range commandData {
 				if strings.Contains(data.path, "completion") {
 					continue
 				}
-				if len(data.path) > maxPathLength {
-					maxPathLength = len(data.path)
-				}
+				_, _ = fmt.Fprintf(writer, "%s\t%s\t%s\t%s\n", data.path, data.description, data.requiredFlags, data.optionalFlags)
 			}
-
-			out := cmd.OutOrStdout()
-			_, _ = fmt.Fprintln(out, "Commands and Subcommands:")
-			for _, data := range commandData {
-				if strings.Contains(data.path, "completion") {
-					continue
-				}
-				_, _ = fmt.Fprintf(out, "  %s%s%s\n", data.path, strings.Repeat(" ", maxPathLength-len(data.path)+2), data.description)
-			}
-			return nil
+			return writer.Flush()
 		},
 	}
+	commands.Flags().BoolVar(&simple, "simple", false, "print only executable commands in alphabetical order")
 
-	list := &cobra.Command{Use: "list", Short: "list available command groups"}
-	list.AddCommand(commands)
-	list.AddCommand(newApplicationToolsListCommand())
-	return list
+	return commands
 }
 
 // newApplicationToolsListCommand performs the internal operation described by its signature.
 func newApplicationToolsListCommand() *cobra.Command {
 	return &cobra.Command{
-		Use:   "applicationTools",
+		Use:   "list",
 		Short: "list application tools",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -241,11 +234,54 @@ func collectCommandData(cmd *cobra.Command, currentPath, indent string) []comman
 		fullPath = currentPath + " " + cmd.Name()
 	}
 
-	data := []commandInfo{{path: indent + fullPath, description: cmd.Short}}
+	requiredFlags, optionalFlags := commandFlags(cmd)
+	data := []commandInfo{{path: indent + fullPath, description: cmd.Short, requiredFlags: requiredFlags, optionalFlags: optionalFlags, executable: len(cmd.Commands()) == 0}}
 	for _, subCmd := range cmd.Commands() {
 		data = append(data, collectCommandData(subCmd, fullPath, indent+"  ")...)
 	}
 	return data
+}
+
+func commandFlags(cmd *cobra.Command) (string, string) {
+	requiredFlags := make([]string, 0)
+	optionalFlags := make([]string, 0)
+	displayRequired := make(map[string]bool)
+	if cmd.Annotations != nil {
+		for _, name := range strings.Split(cmd.Annotations[requiredFlagsAnnotation], ",") {
+			if name = strings.TrimSpace(name); name != "" {
+				displayRequired[name] = true
+			}
+		}
+	}
+	cmd.Flags().VisitAll(func(flag *pflag.Flag) {
+		if flag.Name == "help" {
+			return
+		}
+		name := "--" + flag.Name
+		if flag.Shorthand != "" {
+			name = "-" + flag.Shorthand + ", " + name
+		}
+		if _, required := flag.Annotations[cobra.BashCompOneRequiredFlag]; required || displayRequired[flag.Name] {
+			requiredFlags = append(requiredFlags, name)
+		} else {
+			optionalFlags = append(optionalFlags, name)
+		}
+	})
+	for name := range displayRequired {
+		if cmd.Flags().Lookup(name) == nil {
+			requiredFlags = append(requiredFlags, "--"+name)
+		}
+	}
+	sort.Strings(requiredFlags)
+	sort.Strings(optionalFlags)
+	return strings.Join(requiredFlags, ", "), strings.Join(optionalFlags, ", ")
+}
+
+func markRequiredFlagsForDisplay(cmd *cobra.Command, names ...string) {
+	if cmd.Annotations == nil {
+		cmd.Annotations = make(map[string]string)
+	}
+	cmd.Annotations[requiredFlagsAnnotation] = strings.Join(names, ",")
 }
 
 // newCleanSessionsCommand performs the internal operation described by its signature.
@@ -272,9 +308,9 @@ func newCleanSessionsCommand() *cobra.Command {
 }
 
 // newFailedSessionsCommand performs the internal operation described by its signature.
-func newFailedSessionsCommand() *cobra.Command {
+func newListFailedSessionsCommand() *cobra.Command {
 	return &cobra.Command{
-		Use:   "failed",
+		Use:   "list-failed",
 		Args:  cobra.NoArgs,
 		Short: "list failed persisted sessions",
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -292,6 +328,32 @@ func newFailedSessionsCommand() *cobra.Command {
 	}
 }
 
+func newListSessionsCommand() *cobra.Command {
+	return &cobra.Command{
+		Use:   "list",
+		Short: "list persisted inference sessions",
+		Args:  cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			entries, err := os.ReadDir(induction.DefaultDashboardSessionsDirectory)
+			if os.IsNotExist(err) {
+				return nil
+			}
+			if err != nil {
+				return err
+			}
+			for _, entry := range entries {
+				if entry.IsDir() || strings.ToLower(filepath.Ext(entry.Name())) != ".json" {
+					continue
+				}
+				if _, err := fmt.Fprintln(cmd.OutOrStdout(), strings.TrimSuffix(entry.Name(), filepath.Ext(entry.Name()))); err != nil {
+					return err
+				}
+			}
+			return nil
+		},
+	}
+}
+
 // newPurgeSessionsCommand performs the internal operation described by its signature.
 func newPurgeSessionsCommand() *cobra.Command {
 	return &cobra.Command{
@@ -300,6 +362,14 @@ func newPurgeSessionsCommand() *cobra.Command {
 		Short: "remove all persisted inference data",
 		Long:  "Remove all contents of .sessions, .pipeline-artifacts, and .batches. The directories themselves are preserved.",
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			_, _ = fmt.Fprint(cmd.ErrOrStderr(), "Purge all persisted inference data from .sessions, .batches, and .pipeline-artifacts? [y/N] ")
+			answer, readErr := bufio.NewReader(cmd.InOrStdin()).ReadString('\n')
+			if readErr != nil && answer == "" {
+				return fmt.Errorf("purge confirmation required")
+			}
+			if strings.ToLower(strings.TrimSpace(answer)) != "y" && strings.ToLower(strings.TrimSpace(answer)) != "yes" {
+				return fmt.Errorf("purge cancelled")
+			}
 			result, err := induction.PurgeInferenceData()
 			if err != nil {
 				return err
@@ -314,8 +384,10 @@ func newPurgeSessionsCommand() *cobra.Command {
 func newSessionsCommand() *cobra.Command {
 	sessions := &cobra.Command{Use: "sessions", Short: "manage persisted inference sessions"}
 	sessions.AddCommand(newCleanSessionsCommand())
-	sessions.AddCommand(newFailedSessionsCommand())
+	sessions.AddCommand(newListSessionsCommand())
+	sessions.AddCommand(newListFailedSessionsCommand())
 	sessions.AddCommand(newSummarizeSessionsCommand())
+	sessions.AddCommand(newModelsFitCommand())
 	sessions.AddCommand(newPurgeSessionsCommand())
 	sessions.AddCommand(newInspectSessionCommand())
 	return sessions
@@ -323,17 +395,15 @@ func newSessionsCommand() *cobra.Command {
 
 // newUICommand performs the internal operation described by its signature.
 func newUICommand() *cobra.Command {
-	ui := &cobra.Command{Use: "ui", Short: "preview console UI options"}
 	theme := &cobra.Command{
-		Use:   "theme",
+		Use:   "inspect-ui-theme",
 		Args:  cobra.NoArgs,
-		Short: "preview console UI theme colors and styles",
+		Short: "inspect console UI theme colors and styles",
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return induction.RunConsoleThemePreview(cmd.Context(), cmd.InOrStdin(), cmd.OutOrStdout())
 		},
 	}
-	ui.AddCommand(theme)
-	return ui
+	return theme
 }
 
 // configuredClient performs the internal operation described by its signature.
@@ -348,8 +418,8 @@ func configuredClient(cmd *cobra.Command, configPath string) (*induction.Client,
 		induction.WithLogger(induction.NewConfiguredLogger(cfg.Log))), nil
 }
 
-// newInspectCommands performs the internal operation described by its signature.
-func newInspectCommands(configPath *string) (*cobra.Command, *cobra.Command) {
+// newServerCommand constructs the server inspection and health commands.
+func newServerCommand(configPath *string) *cobra.Command {
 	serverInspect := &cobra.Command{Use: "inspect", Short: "inspect the configured inference server", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
 		client, err := configuredClient(cmd, *configPath)
 		if err != nil {
@@ -365,24 +435,27 @@ func newInspectCommands(configPath *string) (*cobra.Command, *cobra.Command) {
 		return renderServerInspection(cmd.OutOrStdout(), result)
 	}}
 	serverInspect.Flags().Bool("json", false, "write JSON output")
-	modelInspect := &cobra.Command{Use: "inspect MODEL", Short: "inspect a model's capabilities and runtime", Args: cobra.ExactArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
+	server := &cobra.Command{Use: "server", Short: "inspect the configured inference server"}
+	server.AddCommand(serverInspect, newServerStatusCommand(configPath))
+	return server
+}
+
+func newServerStatusCommand(configPath *string) *cobra.Command {
+	return &cobra.Command{Use: "status", Short: "check inference server availability", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
 		client, err := configuredClient(cmd, *configPath)
 		if err != nil {
 			return err
 		}
-		result, err := client.InspectModel(cmd.Context(), args[0])
+		result, err := client.InspectServer(cmd.Context())
 		if err != nil {
 			return err
 		}
-		if outputJSON, _ := cmd.Flags().GetBool("json"); outputJSON {
-			return json.NewEncoder(cmd.OutOrStdout()).Encode(result)
+		if !result.Healthy {
+			return fmt.Errorf("inference server is unavailable")
 		}
-		return renderModelInspection(cmd.OutOrStdout(), result)
+		_, err = fmt.Fprintln(cmd.OutOrStdout(), "inference server is healthy")
+		return err
 	}}
-	modelInspect.Flags().Bool("json", false, "write JSON output")
-	server := &cobra.Command{Use: "server", Short: "inspect the configured inference server"}
-	server.AddCommand(serverInspect)
-	return server, modelInspect
 }
 
 // newInspectSessionCommand performs the internal operation described by its signature.
@@ -472,41 +545,6 @@ func renderServerInspection(out io.Writer, result *induction.ServerInspection) e
 	return w.Flush()
 }
 
-// renderModelInspection performs the internal operation described by its signature.
-func renderModelInspection(out io.Writer, result *induction.ModelInspection) error {
-	w := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
-	_, _ = fmt.Fprintln(w, "Model")
-	_, _ = fmt.Fprintf(w, "  ID\t%s\n  State\t%s\n  Path\t%s\n\nCapabilities\n  Text input\t%s\n  Image input\t%s\n  Audio input\t%s\n  Text output\t%s\n\nRuntime\n", result.ID, result.State, valueOrUnknown(result.Path), boolLabel(result.Capabilities.TextInput), boolLabel(result.Capabilities.ImageInput), boolLabel(result.Capabilities.AudioInput), boolLabel(result.Capabilities.TextOutput))
-	r := result.Runtime
-	if r.ContextSize != nil {
-		_, _ = fmt.Fprintf(w, "  Context\t%d\n", *r.ContextSize)
-	} else {
-		_, _ = fmt.Fprintln(w, "  Context\tunknown")
-	}
-	if r.BatchSize != nil {
-		_, _ = fmt.Fprintf(w, "  Batch\t%d\n", *r.BatchSize)
-	} else {
-		_, _ = fmt.Fprintln(w, "  Batch\tunknown")
-	}
-	if r.UBatchSize != nil {
-		_, _ = fmt.Fprintf(w, "  UBatch\t%d\n", *r.UBatchSize)
-	} else {
-		_, _ = fmt.Fprintln(w, "  UBatch\tunknown")
-	}
-	if r.Parallel != nil {
-		_, _ = fmt.Fprintf(w, "  Parallel\t%d\n", *r.Parallel)
-	} else {
-		_, _ = fmt.Fprintln(w, "  Parallel\tunknown")
-	}
-	_, _ = fmt.Fprintf(w, "  Cache K\t%s\n  Cache V\t%s\n", valueOrUnknown(r.CacheTypeK), valueOrUnknown(r.CacheTypeV))
-	if r.FlashAttention == nil {
-		_, _ = fmt.Fprintln(w, "  Flash Attn\tunknown")
-	} else {
-		_, _ = fmt.Fprintf(w, "  Flash Attn\t%s\n", boolLabel(*r.FlashAttention))
-	}
-	return w.Flush()
-}
-
 // boolLabel performs the internal operation described by its signature.
 func boolLabel(value bool) string {
 	if value {
@@ -515,21 +553,13 @@ func boolLabel(value bool) string {
 	return "no"
 }
 
-// valueOrUnknown performs the internal operation described by its signature.
-func valueOrUnknown(value string) string {
-	if value == "" {
-		return "unknown"
-	}
-	return value
-}
-
 // newRuntimeCommand performs the internal operation described by its signature.
 func newRuntimeCommand(configPath *string) *cobra.Command {
-	var jsonOutput bool
+	var listJSON, statusJSON bool
 	clientFor := func(cmd *cobra.Command) (*induction.Client, error) {
 		return configuredClient(cmd, *configPath)
 	}
-	status := &cobra.Command{Use: "status", Short: "show the server's runtime model state", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
+	listModels := &cobra.Command{Use: "list-models", Short: "list models managed by the runtime", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
 		client, err := clientFor(cmd)
 		if err != nil {
 			return err
@@ -538,8 +568,8 @@ func newRuntimeCommand(configPath *string) *cobra.Command {
 		if err != nil {
 			return err
 		}
-		if jsonOutput {
-			return json.NewEncoder(cmd.OutOrStdout()).Encode(result)
+		if listJSON {
+			return json.NewEncoder(cmd.OutOrStdout()).Encode(result.Models)
 		}
 		writer := tabwriter.NewWriter(cmd.OutOrStdout(), 0, 4, 2, ' ', 0)
 		_, _ = fmt.Fprintln(writer, "MODEL\tSTATE\tFAILED")
@@ -550,15 +580,36 @@ func newRuntimeCommand(configPath *string) *cobra.Command {
 		}
 		return writer.Flush()
 	}}
-	status.Flags().BoolVar(&jsonOutput, "json", false, "write JSON output")
+	listModels.Flags().BoolVar(&listJSON, "json", false, "write JSON output")
+	status := &cobra.Command{Use: "status", Short: "inspect the server's runtime model state", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
+		client, err := clientFor(cmd)
+		if err != nil {
+			return err
+		}
+		result, err := client.GetRuntimeStatus(cmd.Context())
+		if err != nil {
+			return err
+		}
+		if statusJSON {
+			return json.NewEncoder(cmd.OutOrStdout()).Encode(result)
+		}
+		writer := tabwriter.NewWriter(cmd.OutOrStdout(), 0, 4, 2, ' ', 0)
+		_, _ = fmt.Fprintln(writer, "MODEL\tSTATE\tFAILED")
+		for _, model := range result.Models {
+			_, _ = fmt.Fprintf(writer, "%s\t%s\t%t\n", model.ID, model.State, model.Failed)
+		}
+		return writer.Flush()
+	}}
+	status.Flags().BoolVar(&statusJSON, "json", false, "write JSON output")
 	operation := func(name string, action func(*induction.Client, context.Context, string) (*induction.RuntimeOperation, error)) *cobra.Command {
+		var model string
 		var outputJSON bool
-		cmd := &cobra.Command{Use: name + " MODEL", Short: strings.ToLower(name) + " a runtime model", Args: cobra.ExactArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
+		cmd := &cobra.Command{Use: name + "-model", Short: strings.ToLower(name) + " a runtime model", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
 			client, err := clientFor(cmd)
 			if err != nil {
 				return err
 			}
-			op, err := action(client, cmd.Context(), args[0])
+			op, err := action(client, cmd.Context(), model)
 			if outputJSON {
 				if op != nil {
 					_ = json.NewEncoder(cmd.OutOrStdout()).Encode(op)
@@ -579,22 +630,27 @@ func newRuntimeCommand(configPath *string) *cobra.Command {
 			}
 			return nil
 		}}
+		cmd.Flags().StringVar(&model, "model", "", "runtime model ID")
+		if err := cmd.MarkFlagRequired("model"); err != nil {
+			panic(fmt.Sprintf("mark runtime model flag as required: %v", err))
+		}
 		cmd.Flags().BoolVar(&outputJSON, "json", false, "write JSON output")
 		return cmd
 	}
 	root := &cobra.Command{Use: "runtime", Short: "manage the server's runtime models"}
-	root.AddCommand(status, operation("load", func(c *induction.Client, ctx context.Context, model string) (*induction.RuntimeOperation, error) {
+	root.AddCommand(listModels, status, operation("load", func(c *induction.Client, ctx context.Context, model string) (*induction.RuntimeOperation, error) {
 		return c.LoadModel(ctx, model)
 	}), operation("unload", func(c *induction.Client, ctx context.Context, model string) (*induction.RuntimeOperation, error) {
 		return c.UnloadModel(ctx, model)
 	}))
 	var switchJSON bool
-	switchCmd := &cobra.Command{Use: "switch MODEL", Short: "switch the active runtime model", Args: cobra.ExactArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
+	var switchModel string
+	switchCmd := &cobra.Command{Use: "switch-model", Short: "switch the active runtime model", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
 		client, err := clientFor(cmd)
 		if err != nil {
 			return err
 		}
-		result, err := client.SwitchModel(cmd.Context(), args[0])
+		result, err := client.SwitchModel(cmd.Context(), switchModel)
 		if switchJSON {
 			if result != nil {
 				_ = json.NewEncoder(cmd.OutOrStdout()).Encode(result)
@@ -607,6 +663,10 @@ func newRuntimeCommand(configPath *string) *cobra.Command {
 		_, err = fmt.Fprintf(cmd.OutOrStdout(), "Switched runtime to %s in %s.\n", result.Target, result.Duration.Round(time.Millisecond))
 		return err
 	}}
+	switchCmd.Flags().StringVar(&switchModel, "model", "", "runtime model ID")
+	if err := switchCmd.MarkFlagRequired("model"); err != nil {
+		panic(fmt.Sprintf("mark runtime model flag as required: %v", err))
+	}
 	switchCmd.Flags().BoolVar(&switchJSON, "json", false, "write JSON output")
 	root.AddCommand(switchCmd)
 	return root
@@ -618,39 +678,27 @@ func newModelManagerCommand(configPath *string) *cobra.Command {
 	var searchResults int
 	var providers []string
 	cmd := &cobra.Command{
-		Use:     "models [initial-query]",
-		Aliases: []string{"model-manager"},
-		Short:   "search, download, and manage models",
-		Args:    cobra.MaximumNArgs(1),
+		Use:   "model-manager",
+		Short: "discover, inspect, and manage models",
+		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			cfg, err := loadModelManagerConfig(*configPath, cmd, modelsPath, searchResults, providers)
-			if err != nil {
-				return err
-			}
-			client, err := modelmanager.NewHFCLIClient(cfg.HuggingFaceToken)
-			if err != nil {
-				return err
-			}
-			query := ""
-			if len(args) > 0 {
-				query = args[0]
-			}
-			return modelmanager.RunInteractive(cmd.Context(), cmd.InOrStdin(), cmd.OutOrStdout(), client, interactiveOptions(cfg, client), query)
+			return cmd.Help()
 		},
 	}
 	cmd.PersistentFlags().StringVar(&modelsPath, "models-path", "", "directory used to store models")
 	cmd.PersistentFlags().IntVar(&searchResults, "search-results", 0, "maximum search results")
 	cmd.PersistentFlags().StringSliceVar(&providers, "preferred-provider", nil, "preferred provider (repeatable)")
-	cmd.AddCommand(newSearchCommand(configPath, func() (string, int, []string) { return modelsPath, searchResults, providers }))
+	search := newSearchCommand(configPath, func() (string, int, []string) { return modelsPath, searchResults, providers })
+	download := newSearchCommand(configPath, func() (string, int, []string) { return modelsPath, searchResults, providers })
+	download.Use = "download [QUERY]"
+	download.Short = "search for a model and download it from the selection UI"
+	cmd.AddCommand(search, download)
 	cmd.AddCommand(newFilesCommand(configPath, func() (string, int, []string) { return modelsPath, searchResults, providers }))
-	cmd.AddCommand(newDownloadCommand(configPath, func() (string, int, []string) { return modelsPath, searchResults, providers }))
 	cmd.AddCommand(newInstalledCommands(configPath, func() (string, int, []string) { return modelsPath, searchResults, providers })...)
 	cmd.AddCommand(newUpdateCommand(configPath, func() (string, int, []string) { return modelsPath, searchResults, providers }))
 	cmd.AddCommand(newMMProjCommand(configPath, func() (string, int, []string) { return modelsPath, searchResults, providers }))
 	cmd.AddCommand(newModelsRefreshCommand(configPath))
-	cmd.AddCommand(newModelsFitCommand())
 	cmd.AddCommand(newModelsEvalsCommand(configPath))
-	cmd.AddCommand(newModelsRedistributeCommand(configPath))
 	cmd.AddCommand(newHFModelCommands(configPath)...)
 	return cmd
 }
@@ -660,13 +708,16 @@ func newModelManagerCommand(configPath *string) *cobra.Command {
 func newMMProjCommand(configPath *string, inherited func() (string, int, []string)) *cobra.Command {
 	var yes, outputJSON bool
 	command := &cobra.Command{
-		Use:   "mmproj",
+		Use:   "check-mmproj",
 		Short: "check installed vision models for downloaded mmproj files",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			modelsPath, searchResults, providers := inherited()
 			cfg, err := loadModelManagerConfig(*configPath, cmd.Parent(), modelsPath, searchResults, providers)
 			if err != nil {
+				return err
+			}
+			if err := requireHuggingFaceToken(cfg.HuggingFaceToken, *configPath); err != nil {
 				return err
 			}
 			index, err := modelmanager.BuildInstalledIndex(cfg.ModelsPath)
@@ -795,6 +846,9 @@ func newUpdateCommand(configPath *string, inherited func() (string, int, []strin
 		if err != nil {
 			return err
 		}
+		if err := requireHuggingFaceToken(cfg.HuggingFaceToken, *configPath); err != nil {
+			return err
+		}
 		client, err := modelmanager.NewHFCLIClient(cfg.HuggingFaceToken)
 		if err != nil {
 			return err
@@ -864,6 +918,9 @@ func newInstalledCommands(configPath *string, inherited func() (string, int, []s
 		}
 		client := &modelmanager.HFCLIClient{}
 		if action == modelmanager.ActionUpdate {
+			if err := requireHuggingFaceToken(cfg.HuggingFaceToken, *configPath); err != nil {
+				return err
+			}
 			client, err = modelmanager.NewHFCLIClient(cfg.HuggingFaceToken)
 			if err != nil {
 				return err
@@ -875,35 +932,8 @@ func newInstalledCommands(configPath *string, inherited func() (string, int, []s
 		}
 		return modelmanager.RunInstalledInteractive(cmd.Context(), cmd.InOrStdin(), cmd.OutOrStdout(), client, interactiveOptions(cfg, client), action, initial)
 	}
-	var listJSON, installed, loaded bool
-	listCmd := &cobra.Command{Use: "list", Short: "list installed or loaded models", RunE: func(cmd *cobra.Command, _ []string) error {
-		if !installed && !loaded {
-			return fmt.Errorf("list currently requires --installed or --loaded")
-		}
-		if installed && loaded {
-			return fmt.Errorf("list accepts only one of --installed or --loaded")
-		}
-		if loaded {
-			client, err := configuredClient(cmd, *configPath)
-			if err != nil {
-				return err
-			}
-			names, err := client.LoadedModelNames(cmd.Context())
-			if err != nil {
-				return err
-			}
-			if listJSON {
-				return json.NewEncoder(cmd.OutOrStdout()).Encode(names)
-			}
-			if len(names) == 0 {
-				_, _ = fmt.Fprintln(cmd.OutOrStdout(), "No models currently loaded.")
-				return nil
-			}
-			for _, name := range names {
-				_, _ = fmt.Fprintln(cmd.OutOrStdout(), name)
-			}
-			return nil
-		}
+	var listJSON bool
+	listCmd := &cobra.Command{Use: "list", Short: "list locally managed models", RunE: func(cmd *cobra.Command, _ []string) error {
 		_, index, err := load(cmd)
 		if err != nil {
 			return err
@@ -919,16 +949,18 @@ func newInstalledCommands(configPath *string, inherited func() (string, int, []s
 		}
 		return nil
 	}}
-	listCmd.Flags().BoolVar(&installed, "installed", false, "list installed models")
-	listCmd.Flags().BoolVar(&loaded, "loaded", false, "list currently loaded models")
 	listCmd.Flags().BoolVar(&listJSON, "json", false, "write JSON output")
 	var detailsJSON bool
-	detailsCmd := &cobra.Command{Use: "details [MODEL]", Short: "show installed model details", Args: cobra.MaximumNArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
+	var inspectModel string
+	detailsCmd := &cobra.Command{Use: "inspect [MODEL]", Short: "inspect a locally managed model", Args: cobra.MaximumNArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
+		if inspectModel != "" {
+			args = []string{inspectModel}
+		}
 		if !detailsJSON {
 			return runInteractive(cmd, args, modelmanager.ActionDetails)
 		}
 		if len(args) != 1 {
-			return fmt.Errorf("details --json requires MODEL")
+			return fmt.Errorf("inspect --json requires MODEL")
 		}
 		_, index, err := load(cmd)
 		if err != nil {
@@ -944,6 +976,7 @@ func newInstalledCommands(configPath *string, inherited func() (string, int, []s
 		_, err = fmt.Fprintf(cmd.OutOrStdout(), "%s\nrevision: %s\nartifact: %s\nmanifest: %s\n", args[0], item.Manifest.Revision, item.ArtifactPath, item.ManifestPath)
 		return err
 	}}
+	detailsCmd.Flags().StringVar(&inspectModel, "model", "", "model identifier to inspect")
 	detailsCmd.Flags().BoolVar(&detailsJSON, "json", false, "write JSON output")
 	var verifyJSON bool
 	verifyCmd := &cobra.Command{Use: "verify [MODEL]", Short: "verify an installed model", Args: cobra.MaximumNArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
@@ -1001,72 +1034,17 @@ func newInstalledCommands(configPath *string, inherited func() (string, int, []s
 	return []*cobra.Command{listCmd, detailsCmd, verifyCmd, removeCmd}
 }
 
-// newDownloadCommand performs the internal operation described by its signature.
-func newDownloadCommand(configPath *string, inherited func() (string, int, []string)) *cobra.Command {
-	var revision string
-	var yes bool
-	cmd := &cobra.Command{Use: "download REPOSITORY FILE", Short: "download a model file", Args: cobra.ExactArgs(2), RunE: func(cmd *cobra.Command, args []string) error {
-		if !yes {
-			return fmt.Errorf("download requires --yes")
-		}
-		modelsPath, searchResults, providers := inherited()
-		cfg, err := loadModelManagerConfig(*configPath, cmd.Parent(), modelsPath, searchResults, providers)
-		if err != nil {
-			return err
-		}
-		client, err := modelmanager.NewHFCLIClient(cfg.HuggingFaceToken)
-		if err != nil {
-			return err
-		}
-		resolved, files, err := client.ListFiles(cmd.Context(), args[0])
-		if err != nil {
-			return err
-		}
-		if revision == "" {
-			revision = resolved
-		}
-		var selected *modelmanager.ModelFile
-		for i := range files {
-			if files[i].Path == args[1] {
-				selected = &files[i]
-				break
-			}
-		}
-		if selected == nil {
-			return fmt.Errorf("file %q does not exist in repository", args[1])
-		}
-		_, shards, shardErr := modelmanager.ShardSet(*selected, files)
-		if shardErr != nil {
-			return shardErr
-		}
-		if len(shards) > 1 {
-			manifest, _, err := modelmanager.DownloadMulti(cmd.Context(), client.Path, cfg.ModelsPath, args[0], revision, shards, cfg.HuggingFaceToken)
-			if err != nil {
-				return err
-			}
-			if err := json.NewEncoder(cmd.OutOrStdout()).Encode(manifest); err != nil {
-				return err
-			}
-			return nil
-		}
-		manifest, err := modelmanager.Download(cmd.Context(), client.Path, modelmanager.DownloadRequest{Repository: args[0], File: args[1], Revision: revision, ModelsPath: cfg.ModelsPath, Size: selected.Size, ETag: selected.ETag, LFSOID: selected.LFSOID, Overwrite: yes, Token: cfg.HuggingFaceToken})
-		if err != nil {
-			return err
-		}
-		if err := json.NewEncoder(cmd.OutOrStdout()).Encode(manifest); err != nil {
-			return err
-		}
-		return nil
-	}}
-	cmd.Flags().StringVar(&revision, "revision", "", "immutable revision SHA")
-	cmd.Flags().BoolVar(&yes, "yes", false, "confirm download")
-	return cmd
-}
-
 // newFilesCommand performs the internal operation described by its signature.
 func newFilesCommand(configPath *string, inherited func() (string, int, []string)) *cobra.Command {
 	var outputJSON, revealAll bool
-	cmd := &cobra.Command{Use: "files REPOSITORY", Short: "list files in a model repository", Args: cobra.ExactArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
+	var modelID string
+	cmd := &cobra.Command{Use: "list-files [REPOSITORY]", Short: "list files in a model repository", Args: cobra.MaximumNArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
+		if modelID != "" {
+			args = []string{modelID}
+		}
+		if len(args) != 1 {
+			return fmt.Errorf("--model or REPOSITORY is required")
+		}
 		modelsPath, searchResults, providers := inherited()
 		cfg, err := loadModelManagerConfig(*configPath, cmd.Parent(), modelsPath, searchResults, providers)
 		if err != nil {
@@ -1095,6 +1073,7 @@ func newFilesCommand(configPath *string, inherited func() (string, int, []string
 		}
 		return nil
 	}}
+	cmd.Flags().StringVar(&modelID, "model", "", "model repository identifier")
 	cmd.Flags().BoolVar(&outputJSON, "json", false, "write JSON output")
 	cmd.Flags().BoolVar(&revealAll, "all", false, "show all repository files")
 	return cmd
@@ -1102,48 +1081,39 @@ func newFilesCommand(configPath *string, inherited func() (string, int, []string
 
 // newSearchCommand performs the internal operation described by its signature.
 func newSearchCommand(configPath *string, inherited func() (string, int, []string)) *cobra.Command {
-	var outputJSON bool
-	cmd := &cobra.Command{
-		Use: "search [QUERY]", Args: cobra.MaximumNArgs(1),
-		Short: "search model repositories",
-		RunE: func(cmd *cobra.Command, args []string) error {
-			modelsPath, searchResults, providers := inherited()
-			parent := cmd.Parent()
-			cfg, err := loadModelManagerConfig(*configPath, parent, modelsPath, searchResults, providers)
-			if err != nil {
-				return err
-			}
-			client, err := modelmanager.NewHFCLIClient(cfg.HuggingFaceToken)
-			if err != nil {
-				return err
-			}
-			query := ""
-			if len(args) > 0 {
-				query = args[0]
-			}
-			if !outputJSON {
-				return modelmanager.RunInteractive(cmd.Context(), cmd.InOrStdin(), cmd.OutOrStdout(), client, interactiveOptions(cfg, client), query)
-			}
-			results, err := modelmanager.SearchRanked(cmd.Context(), client, query, cfg.SearchResults, cfg.PreferredProviders)
-			if err != nil {
-				return err
-			}
-			if outputJSON {
-				return json.NewEncoder(cmd.OutOrStdout()).Encode(results)
-			}
-			for _, result := range results {
-				_, _ = fmt.Fprintln(cmd.OutOrStdout(), result.ID)
-			}
-			return nil
-		},
+	run := func(cmd *cobra.Command, args []string) error {
+		modelsPath, searchResults, providers := inherited()
+		parent := cmd.Parent()
+		cfg, err := loadModelManagerConfig(*configPath, parent, modelsPath, searchResults, providers)
+		if err != nil {
+			return err
+		}
+		if err := requireHuggingFaceToken(cfg.HuggingFaceToken, *configPath); err != nil {
+			return err
+		}
+		client, err := modelmanager.NewHFCLIClient(cfg.HuggingFaceToken)
+		if err != nil {
+			return err
+		}
+		query := ""
+		if len(args) > 0 {
+			query = args[0]
+		}
+		return modelmanager.RunInteractive(cmd.Context(), cmd.InOrStdin(), cmd.OutOrStdout(), client, interactiveOptions(cfg, client), query)
 	}
-	cmd.Flags().BoolVar(&outputJSON, "json", false, "write JSON output")
-	return cmd
+	return &cobra.Command{Use: "search [QUERY]", Args: cobra.MaximumNArgs(1), Short: "search model repositories", RunE: run}
 }
 
 // interactiveOptions performs the internal operation described by its signature.
 func interactiveOptions(cfg induction.ModelManagerConfig, client *modelmanager.HFCLIClient) modelmanager.InteractiveOptions {
 	return modelmanager.InteractiveOptions{SearchResults: cfg.SearchResults, PreferredProviders: cfg.PreferredProviders, PreferredQuantizations: cfg.PreferredQuantizations, IncludePatterns: cfg.IncludePatterns, ExcludePatterns: cfg.ExcludePatterns, ModelsPath: cfg.ModelsPath, HFPath: client.Path, HuggingFaceToken: cfg.HuggingFaceToken}
+}
+
+func requireHuggingFaceToken(token, configPath string) error {
+	if strings.TrimSpace(token) == "" {
+		return fmt.Errorf("Hugging Face API key is required for this command; set modelManager.huggingFaceToken in %s", configPath)
+	}
+	return nil
 }
 
 // loadModelManagerConfig performs the internal operation described by its signature.
